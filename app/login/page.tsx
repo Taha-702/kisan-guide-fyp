@@ -130,7 +130,7 @@ export default function LoginPage() {
               <motion.div variants={itemVariants} className="space-y-1.5">
                 <div className="flex justify-between items-center">
                   <Label htmlFor="password" className="text-sm font-semibold text-zinc-600">Password</Label>
-                  <Link href="#" className="text-xs text-[#4CAF50] font-medium hover:underline">Forgot password?</Link>
+                  <Link href="/forgot-password" className="text-xs text-[#4CAF50] font-medium hover:underline">Forgot password?</Link>
                 </div>
                 <div
                   className={`relative rounded-xl transition-all duration-300 ${
@@ -185,26 +185,6 @@ export default function LoginPage() {
                 </Button>
               </motion.div>
             </form>
-
-            {/* Divider */}
-            <motion.div variants={itemVariants} className="flex items-center gap-3 my-6">
-              <div className="flex-1 h-px bg-zinc-200" />
-              <span className="text-xs text-zinc-400 font-medium">or continue with</span>
-              <div className="flex-1 h-px bg-zinc-200" />
-            </motion.div>
-
-            {/* OAuth placeholder */}
-            <motion.div variants={itemVariants} className="grid grid-cols-2 gap-3">
-              {["Google", "GitHub"].map((provider) => (
-                <button
-                  key={provider}
-                  type="button"
-                  className="h-11 rounded-xl border border-zinc-200 bg-white/80 hover:bg-white hover:border-[#4CAF50]/40 transition-all duration-200 text-sm font-semibold text-zinc-700 hover:scale-[1.02]"
-                >
-                  {provider}
-                </button>
-              ))}
-            </motion.div>
 
           </motion.div>
         </motion.div>

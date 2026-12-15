@@ -1,0 +1,11 @@
+grant usage on schema public to anon, authenticated;
+grant select on public.products to anon, authenticated;
+grant select, insert, update, delete on public.reviews to authenticated;
+grant select on public.reviews to anon;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.fields to authenticated;
+grant select on public.orders to authenticated;
+grant select on public.order_items to authenticated;
+grant select, insert on public.consultation_requests to authenticated;
+grant select, insert on public.diagnoses to authenticated;
+grant select on public.experts to anon, authenticated;

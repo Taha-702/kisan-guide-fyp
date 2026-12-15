@@ -18,7 +18,9 @@ export default async function FieldOfficerProfile({ params }: ProfileProps) {
 
   if (!expert) return notFound();
 
-  const handleWhatsAppHref = `https://wa.me/${expert.whatsapp}?text=${encodeURIComponent(`Hello ${expert.name}, I need your agricultural expertise.`)}`;
+  const handleWhatsAppHref = expert.whatsapp
+    ? `https://wa.me/${expert.whatsapp}?text=${encodeURIComponent(`Hello ${expert.name}, I need your agricultural expertise.`)}`
+    : null;
 
   return (
     <div className="min-h-screen pt-28 pb-32 bg-zinc-50 relative overflow-hidden">
@@ -58,14 +60,18 @@ export default async function FieldOfficerProfile({ params }: ProfileProps) {
 
               {/* Action Buttons Top */}
               <div className="flex gap-3 mt-4 sm:mt-0">
-                <a href={handleWhatsAppHref} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#25D366] text-white font-bold tracking-wide hover:bg-[#20BE5A] transition-colors shadow-sm">
-                  <MessageCircle className="w-5 h-5 drop-shadow-sm" />
-                  <span className="hidden sm:inline">WhatsApp</span>
-                </a>
-                <button className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-zinc-100 text-zinc-700 font-bold hover:bg-zinc-200 transition-colors shadow-sm border border-zinc-200">
-                  <PhoneCall className="w-5 h-5" />
-                  <span className="hidden sm:inline">Call Office</span>
-                </button>
+                {handleWhatsAppHref && (
+                  <a href={handleWhatsAppHref} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#25D366] text-white font-bold tracking-wide hover:bg-[#20BE5A] transition-colors shadow-sm">
+                    <MessageCircle className="w-5 h-5 drop-shadow-sm" />
+                    <span className="hidden sm:inline">WhatsApp</span>
+                  </a>
+                )}
+                {expert.phone && (
+                  <a href={`tel:${expert.phone}`} className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-zinc-100 text-zinc-700 font-bold hover:bg-zinc-200 transition-colors shadow-sm border border-zinc-200">
+                    <PhoneCall className="w-5 h-5" />
+                    <span className="hidden sm:inline">Call Office</span>
+                  </a>
+                )}
               </div>
             </div>
 
@@ -108,7 +114,7 @@ export default async function FieldOfficerProfile({ params }: ProfileProps) {
             <div>
               <h3 className="text-lg font-black text-foreground mb-4 flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-[#4CAF50]" />
-                Verified Specialist In
+                {expert.isVerified ? "Verified Specialist In" : "Specializations"}
               </h3>
               <div className="flex flex-wrap gap-3">
                 {expert.specializations.map(spec => (
@@ -120,15 +126,21 @@ export default async function FieldOfficerProfile({ params }: ProfileProps) {
             </div>
 
             {/* Huge CTA Area */}
-            <div className="mt-12 p-8 rounded-[2rem] bg-gradient-to-br from-[#1B5E20] to-[#2E7D32] text-white flex flex-col sm:flex-row items-center justify-between gap-6 shadow-[0_15px_40px_rgba(27,94,32,0.3)]">
-              <div className="flex flex-col gap-2 max-w-sm">
-                <h4 className="text-2xl font-black">Need instant farm support?</h4>
-                <p className="text-green-100 font-medium">Ahmed is currently in your region. Book a physical field visit or consult immediately via WhatsApp.</p>
+            {handleWhatsAppHref ? (
+              <div className="mt-12 p-8 rounded-[2rem] bg-gradient-to-br from-[#1B5E20] to-[#2E7D32] text-white flex flex-col sm:flex-row items-center justify-between gap-6 shadow-[0_15px_40px_rgba(27,94,32,0.3)]">
+                <div className="flex flex-col gap-2 max-w-sm">
+                  <h4 className="text-2xl font-black">Need farm support?</h4>
+                  <p className="text-green-100 font-medium">Contact this expert to discuss crop support and field visits.</p>
+                </div>
+                <a href={handleWhatsAppHref} target="_blank" rel="noreferrer" className="w-full sm:w-auto text-center px-8 py-4 rounded-2xl bg-white text-[#1B5E20] font-black hover:bg-zinc-100 transition-transform hover:scale-105 active:scale-95 shadow-md">
+                  Connect Now
+                </a>
               </div>
-              <a href={handleWhatsAppHref} target="_blank" rel="noreferrer" className="w-full sm:w-auto text-center px-8 py-4 rounded-2xl bg-white text-[#1B5E20] font-black hover:bg-zinc-100 transition-transform hover:scale-105 active:scale-95 shadow-md">
-                Connect Now
-              </a>
-            </div>
+            ) : !expert.phone && (
+              <p className="mt-8 rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-500">
+                This is a sample listing. Contact details have not been added.
+              </p>
+            )}
 
           </div>
         </div>

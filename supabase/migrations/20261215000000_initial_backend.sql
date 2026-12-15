@@ -172,6 +172,17 @@ create policy "Users can read their own diagnoses"
 create policy "Users can create their own diagnoses"
   on public.diagnoses for insert to authenticated with check ((select auth.uid()) = user_id);
 
+grant usage on schema public to anon, authenticated;
+grant select on public.products to anon, authenticated;
+grant select, insert, update, delete on public.reviews to authenticated;
+grant select on public.reviews to anon;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.fields to authenticated;
+grant select on public.orders to authenticated;
+grant select on public.order_items to authenticated;
+grant select, insert on public.consultation_requests to authenticated;
+grant select, insert on public.diagnoses to authenticated;
+
 create or replace function public.place_cod_order(
   p_items jsonb,
   p_customer_name text,

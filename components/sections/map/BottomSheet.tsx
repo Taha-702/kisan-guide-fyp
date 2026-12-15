@@ -206,22 +206,29 @@ export function BottomSheet({ expert, distanceKm, onClose }: BottomSheetProps) {
               </form>
 
               <div className="flex flex-col sm:flex-row gap-3 mt-2">
-                <button
-                  onClick={handleWhatsApp}
-                  className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#25D366] text-white font-bold hover:bg-[#20BE5A] transition-colors shadow-sm"
-                >
-                  <MessageCircle className="w-5 h-5 drop-shadow-sm" />
-                  WhatsApp
-                </button>
-                <div className="flex gap-3">
-                  <button className="flex-1 sm:w-14 items-center justify-center flex py-3.5 rounded-xl bg-zinc-100 text-zinc-700 font-bold hover:bg-zinc-200 transition-colors shadow-sm border border-zinc-200">
-                    <PhoneCall className="w-5 h-5" />
+                {expert.whatsapp && (
+                  <button
+                    onClick={handleWhatsApp}
+                    className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#25D366] text-white font-bold hover:bg-[#20BE5A] transition-colors shadow-sm"
+                  >
+                    <MessageCircle className="w-5 h-5 drop-shadow-sm" />
+                    WhatsApp
                   </button>
+                )}
+                <div className="flex gap-3">
+                  {expert.phone && (
+                    <a href={`tel:${expert.phone}`} aria-label={`Call ${expert.name}`} className="flex-1 sm:w-14 items-center justify-center flex py-3.5 rounded-xl bg-zinc-100 text-zinc-700 font-bold hover:bg-zinc-200 transition-colors shadow-sm border border-zinc-200">
+                      <PhoneCall className="w-5 h-5" />
+                    </a>
+                  )}
                   <Link href={`/field-officers/${expert.id}`} className="flex-1 sm:w-14 items-center justify-center flex py-3.5 rounded-xl bg-zinc-100 text-zinc-700 font-bold hover:bg-zinc-200 transition-colors shadow-sm border border-zinc-200">
                     <User className="w-5 h-5" />
                   </Link>
                 </div>
               </div>
+              {!expert.phone && !expert.whatsapp && (
+                <p className="text-xs text-zinc-500">Contact details are not available for this sample listing.</p>
+              )}
 
             </div>
           </motion.div>

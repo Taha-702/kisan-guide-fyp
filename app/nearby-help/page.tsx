@@ -3,10 +3,10 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapPin, Navigation, Loader2 } from "lucide-react";
-import { FIELD_OFFICERS, Expert } from "@/data/experts";
-import { calculateDistance } from "@/lib/locationUtils";
+import { Expert } from "@/data/experts";
 import DynamicMap from "@/components/sections/map/DynamicMap";
 import { BottomSheet } from "@/components/sections/map/BottomSheet";
+import { calculateDistance } from "@/lib/locationUtils";
 
 type LocationState = "idle" | "requesting" | "granted" | "denied";
 
@@ -14,6 +14,11 @@ export default function NearbyHelpPage() {
   const [locState, setLocState] = useState<LocationState>("idle");
   const [userLoc, setUserLoc] = useState<[number, number] | null>(null);
   const [activeExpert, setActiveExpert] = useState<Expert | null>(null);
+  const [expertSheetDismissed, setExpertSheetDismissed] = useState(false);
+  const [experts, setExperts] = useState<Expert[]>([]);
+  const [expertsError, setExpertsError] = useState("");
+  const [expertsLoaded, setExpertsLoaded] = useState(false);
+  const [requestNumber, setRequestNumber] = useState(0);
 
   // Base location fallback (Lahore, Punjab)
   const FALLBACK_LOC: [number, number] = [31.5204, 74.3587];
@@ -30,7 +35,11 @@ export default function NearbyHelpPage() {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const { latitude, longitude } = position.coords;
-        console.log(latitude, longitude);
+        setExperts([]);
+        setExpertsError("");
+        setExpertsLoaded(false);
+        setActiveExpert(null);
+        setExpertSheetDismissed(false);
         setUserLoc([latitude, longitude]);
         setLocState("granted");
       },
@@ -44,45 +53,55 @@ export default function NearbyHelpPage() {
 
   const handleLocationError = () => {
     // Fallback to Lahore
+    setExperts([]);
+    setExpertsError("");
+    setExpertsLoaded(false);
+    setActiveExpert(null);
+    setExpertSheetDismissed(false);
     setUserLoc(FALLBACK_LOC);
     setLocState("denied");
   };
 
-  // Calculate distance for all predefined experts relative to live user location
-  const dynamicExperts = useMemo(() => {
-    if (!userLoc) return [];
-
-    return FIELD_OFFICERS.map((expert) => {
-      const distance = calculateDistance(userLoc[0], userLoc[1], expert.lat, expert.lng);
-
-      return {
-        ...expert,
-        distance
-      };
-    });
-  }, [userLoc]);
-
-  // Smart Nearest Expert Auto-Focus
-  const activeDistance = useMemo(() => {
-    if (!userLoc || !activeExpert) return null;
-    return calculateDistance(userLoc[0], userLoc[1], activeExpert.lat, activeExpert.lng);
-  }, [userLoc, activeExpert]);
-
   useEffect(() => {
-    if (!userLoc || dynamicExperts.length === 0) return;
-    if (activeExpert) return; // Prevent loop or overriding user choice
+    if (!userLoc) return;
+    let active = true;
+    const params = new URLSearchParams({ lat: String(userLoc[0]), lng: String(userLoc[1]) });
 
-    // Find nearest expert, prioritizing available ones
-    const nearest = [...dynamicExperts].sort((a, b) => {
-      if (a.availability === "Available Now" && b.availability !== "Available Now") return -1;
-      if (b.availability === "Available Now" && a.availability !== "Available Now") return 1;
-      return (a.distance || 0) - (b.distance || 0);
-    })[0];
+    void fetch(`/api/experts?${params}`)
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load nearby experts.");
+        if (!Array.isArray(data.experts)) throw new Error("The experts API returned invalid data.");
+        if (active) {
+          setExperts(data.experts);
+          setExpertsError("");
+          setExpertsLoaded(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setExperts([]);
+          setExpertsError(error instanceof Error ? error.message : "Unable to load nearby experts.");
+          setExpertsLoaded(true);
+        }
+      });
 
-    if (nearest) {
-      setTimeout(() => setActiveExpert(nearest), 600);
-    }
-  }, [userLoc, dynamicExperts, activeExpert]);
+    return () => { active = false; };
+  }, [userLoc, requestNumber]);
+
+  const dynamicExperts = experts;
+
+  const nearestExpert = useMemo(() => {
+    if (!userLoc || dynamicExperts.length === 0) return null;
+    return dynamicExperts.reduce((nearest, expert) => (
+      calculateDistance(userLoc[0], userLoc[1], expert.lat, expert.lng) <
+      calculateDistance(userLoc[0], userLoc[1], nearest.lat, nearest.lng)
+        ? expert
+        : nearest
+    ));
+  }, [userLoc, dynamicExperts]);
+  const displayedExpert = activeExpert ?? (expertSheetDismissed ? null : nearestExpert);
+  const activeDistance = displayedExpert?.distance ?? null;
 
 
   // 1️⃣ PERMISSION EXPERIENCE UI (FIRST LOAD)
@@ -152,10 +171,27 @@ export default function NearbyHelpPage() {
               <DynamicMap
                 userLocation={userLoc}
                 experts={dynamicExperts}
-                activeExpert={activeExpert}
-                onSelectExpert={setActiveExpert}
+                activeExpert={displayedExpert}
+                onSelectExpert={(expert) => {
+                  setExpertSheetDismissed(false);
+                  setActiveExpert(expert);
+                }}
                 isFallback={locState === "denied"}
               />
+              {(!expertsLoaded || expertsError || dynamicExperts.length === 0) && (
+                <div className="absolute top-4 right-4 z-[500] max-w-xs rounded-xl bg-white/95 p-4 shadow-lg">
+                  {!expertsLoaded ? (
+                    <p className="flex items-center gap-2 text-sm text-zinc-700"><Loader2 className="h-4 w-4 animate-spin" />Loading nearby experts…</p>
+                  ) : expertsError ? (
+                    <div role="alert" className="space-y-2 text-sm text-red-700">
+                      <p>{expertsError}</p>
+                      <button onClick={() => setRequestNumber((number) => number + 1)} className="font-bold underline">Try again</button>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-zinc-700">No experts are currently listed. Please check back later.</p>
+                  )}
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -163,9 +199,12 @@ export default function NearbyHelpPage() {
 
       {/* 3️⃣ FIELD OFFICER INTERACTION BOTTOM SHEET */}
       <BottomSheet
-        expert={activeExpert}
+        expert={displayedExpert}
         distanceKm={activeDistance}
-        onClose={() => setActiveExpert(null)}
+        onClose={() => {
+          setActiveExpert(null);
+          setExpertSheetDismissed(true);
+        }}
       />
 
     </div>

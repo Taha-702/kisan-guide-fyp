@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from "react-lea
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Expert } from "@/data/experts";
+import { calculateDistance } from "@/lib/locationUtils";
 
 export interface MapUIProps {
   userLocation: [number, number];
@@ -40,11 +41,21 @@ function MapEvents({ onDragEnd }: { onDragEnd: () => void }) {
 
 export default function MapUI({ userLocation, experts, activeExpert, onSelectExpert, isFallback }: MapUIProps) {
   const [showSearchArea, setShowSearchArea] = useState(false);
+  const nearestExpert = useMemo(() => {
+    if (experts.length === 0) return null;
+    return experts.reduce((nearest, expert) => (
+      calculateDistance(userLocation[0], userLocation[1], expert.lat, expert.lng) <
+      calculateDistance(userLocation[0], userLocation[1], nearest.lat, nearest.lng)
+        ? expert
+        : nearest
+    ));
+  }, [experts, userLocation]);
 
   // Generate Custom HTML Markers for Leaflet
   const createCustomIcon = (expert: Expert, isActive: boolean) => {
     const activeClass = isActive ? 'scale-135 z-50' : 'hover:scale-110 z-10';
-    const badgeHtml = isActive ? '<div class="absolute -top-4 whitespace-nowrap text-[10px] font-bold bg-[#1B5E20] text-white px-2 py-0.5 rounded-full shadow-lg z-50 pointer-events-none animate-in fade-in slide-in-from-bottom-1">Nearest</div>' : '';
+    const badgeText = nearestExpert?.id === expert.id ? "Nearest" : "Selected";
+    const badgeHtml = isActive ? '<div class="absolute -top-4 whitespace-nowrap text-[10px] font-bold bg-[#1B5E20] text-white px-2 py-0.5 rounded-full shadow-lg z-50 pointer-events-none animate-in fade-in slide-in-from-bottom-1">' + badgeText + '</div>' : '';
     const borderClass = isActive ? 'border-[#4CAF50] shadow-[0_0_15px_rgba(76,175,80,0.8)]' : 'border-white shadow-md';
     const dotClass = expert.availability === 'Available Now' ? 'bg-green-500' : expert.availability === 'Busy' ? 'bg-yellow-500' : 'bg-red-500';
 
@@ -114,8 +125,8 @@ export default function MapUI({ userLocation, experts, activeExpert, onSelectExp
       >
         {/* Desaturated Light Tile Layer matching UI Guidelines */}
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          attribution='&copy; <a href="https://www.esri.com/">Esri</a> | Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
           className="map-tiles"
         />
 

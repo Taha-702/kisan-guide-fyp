@@ -22,11 +22,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 1. Create a Supabase project and open its SQL Editor.
 2. Run [`supabase/migrations/20261215000000_initial_backend.sql`](./supabase/migrations/20261215000000_initial_backend.sql) to create the schema, row-level security policies, and initial product rows.
-3. Copy `.env.example` to `.env.local` and fill in the project URL and anon/public key from the Supabase project settings. Keep `.env.local` private; it is ignored by Git.
-4. To enable crop-image diagnosis, configure `ROBOFLOW_API_KEY` and the URL for the correct accessible Roboflow model. Diagnosis is unavailable until both are set.
-5. Start the app with `npm run dev`.
+3. Run [`supabase/migrations/20261215000001_experts.sql`](./supabase/migrations/20261215000001_experts.sql) to create and seed the public experts directory used by Nearby Help. Replace the sample expert records with real, verified contact and location data before publishing.
+4. Run [`supabase/migrations/20261215000002_api_grants.sql`](./supabase/migrations/20261215000002_api_grants.sql) to grant API roles table privileges while retaining row-level security.
+5. Optionally run [`supabase/migrations/20261215000003_sahiwal_sample_expert.sql`](./supabase/migrations/20261215000003_sahiwal_sample_expert.sql) to add a demo expert in Sahiwal.
+6. Copy `.env.example` to `.env.local` and fill in the project URL and anon/public key from the Supabase project settings. Keep `.env.local` private; it is ignored by Git.
+7. In Supabase Authentication URL Configuration, allow the local redirect `http://localhost:3000/reset-password` (and your production URL when deployed).
+8. To enable crop-image diagnosis, configure `ROBOFLOW_API_KEY` and the URL for the correct accessible Roboflow model. Diagnosis is unavailable until both are set.
+9. Start the app with `npm run dev`.
 
-The app uses Supabase Auth for accounts and stores reviews, field boundaries, orders (cash on delivery), and consultation requests in Supabase. Crop diagnosis calls the configured Roboflow model. It is an image-model prediction, not a confirmed diagnosis or treatment recommendation. A live Supabase project and model credentials are required to use these backend features.
+The app uses Supabase Auth for accounts and stores experts, reviews, field boundaries, orders (cash on delivery), and consultation requests in Supabase. Nearby Help selects the closest active expert to the visitor's location, using availability only to break distance ties. Crop diagnosis calls the configured Roboflow model. It is an image-model prediction, not a confirmed diagnosis or treatment recommendation. A live Supabase project and model credentials are required to use these backend features.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
