@@ -8,21 +8,15 @@ import { Testimonials } from "@/components/sections/Testimonials";
 import { Newsletter } from "@/components/sections/Newsletter";
 import { ChatFAQ } from "@/components/sections/ChatFAQ";
 import { Contact } from "@/components/sections/Contact";
-import { ScrollStack } from '@/components/animation/scrollStack';
 
 
 export default function Home() {
   return (
     <>
       <Hero />
-
-      {/* 🔥 STACK EXPERIENCE START */}
-      <ScrollStack>
-        <Categories />
-        <Products />
-        <WhyChoose />
-      </ScrollStack>
-      {/* 🔥 STACK EXPERIENCE END */}
+      <Categories />
+      <Products />
+      <WhyChoose />
 
       {/* <AIChatbotFeature /> */}
       <CropSolutions />

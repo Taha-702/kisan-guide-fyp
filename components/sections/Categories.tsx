@@ -76,31 +76,28 @@ export function Categories() {
                       alt=""
                       fill
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      className="object-cover object-center brightness-75 transition-transform duration-500 group-hover:scale-110"
+                      className="object-cover object-center brightness-90 transition-transform duration-500 group-hover:scale-110"
                     />
                   </div>
 
                   {/* Dark Gradient Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
 
                   {/* Glass Content */}
-                  <div className="relative z-10 h-full flex flex-col justify-end p-6">
-                    <div className="backdrop-blur-md bg-white/10 border border-white/20 rounded-xl p-4 transition-all duration-300 group-hover:bg-white/20">
-
-                      {/* Icon */}
-                      <div className="w-12 h-12 rounded-lg bg-green-500/20 flex items-center justify-center text-green-300 mb-3">
+                  <div className="relative z-10 flex h-full flex-col justify-end p-3 sm:p-4">
+                    <div className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/10 p-3 backdrop-blur-md transition-all duration-300 group-hover:bg-white/20 sm:gap-4 sm:p-4">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/20 text-green-300">
                         <Icon size={24} />
                       </div>
 
-                      {/* Title */}
-                      <h3 className="text-lg font-semibold text-white mb-1">
-                        {category.name}
-                      </h3>
-
-                      {/* Description */}
-                      <p className="text-white/70 text-sm leading-relaxed">
-                        {category.description}
-                      </p>
+                      <div className="min-w-0">
+                        <h3 className="mb-0.5 text-base font-semibold text-white sm:text-lg">
+                          {category.name}
+                        </h3>
+                        <p className="line-clamp-2 text-xs leading-snug text-white/80 sm:text-sm">
+                          {category.description}
+                        </p>
+                      </div>
                     </div>
                   </div>
 

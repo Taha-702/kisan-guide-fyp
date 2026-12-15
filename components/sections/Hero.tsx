@@ -3,8 +3,16 @@
 import { motion, Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Container } from "../layout/Container";
-import { ArrowRight, Leaf, Sprout, ShieldCheck } from "lucide-react";
-import Image from "next/image";
+import {
+  ArrowRight,
+  Bot,
+  Leaf,
+  MapPin,
+  MessageCircle,
+  ShieldCheck,
+  ShoppingBag,
+  Sprout,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -66,71 +74,21 @@ export function Hero() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-green-100 to-green-120 pt-32 pb-20 lg:pt-48 lg:pb-32">
-      {/* Background Texture overlay defined in globals.css */}
-      <div className="absolute inset-0 bg-agriculture-pattern pointer-events-none" />
-
-      {/* 🖼️ Rich Layered Hero Background */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-
-        {/* Background Image */}
-        <Image
-          src="/hero_bg.png"
-          alt=""
-          fill
-          priority
-          className="object-cover opacity-[0.50] blur-[0.5px] scale-105"
-        />
-
-        {/* Gradient Blend */}
-        <div className="absolute inset-0 bg-gradient-to-br from-green-100/80 via-green-50/60 to-green-100/80" />
-
-        {/* Radial Focus */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_40%,rgba(255,255,255,0.4),transparent_60%)]" />
-
-        {/* Organic Blob */}
-        <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-green-300/20 blur-3xl rounded-full" />
-
-        {/* Light Sweep Animation */}
-        <div className="absolute inset-0 bg-[linear-gradient(120deg,transparent_30%,rgba(255,255,255,0.25)_50%,transparent_70%)] opacity-30 animate-[shine_8s_linear_infinite]" />
-
-      </div>
-
-      {/* Floating Shapes */}
-      <motion.div
-        className="absolute top-20 left-10 text-primary/20"
-        animate={{ y: [0, -15, 0], rotate: [0, 5, 0] }}
-        transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-      >
-        <Leaf size={64} />
-      </motion.div>
-      <motion.div
-        className="absolute bottom-40 right-10 text-accent/20"
-        animate={{ y: [0, 20, 0], rotate: [0, -10, 0] }}
-        transition={{ repeat: Infinity, duration: 5, ease: "easeInOut", delay: 1 }}
-      >
-        <Sprout size={80} />
-      </motion.div>
-      <motion.div
-        className="absolute top-40 right-1/3 text-secondary/20 hidden lg:block"
-        animate={{ y: [0, -10, 0] }}
-        transition={{ repeat: Infinity, duration: 3, ease: "easeInOut", delay: 2 }}
-      >
-        <ShieldCheck size={48} />
-      </motion.div>
-
+    <section className="relative overflow-hidden bg-gradient-to-br from-green-50 via-white to-green-100/80 pt-28 pb-16 lg:pt-32 lg:pb-24">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-agriculture-pattern opacity-30" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-40 h-[28rem] w-[28rem] rounded-full bg-green-200/50 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-32 h-[28rem] w-[28rem] rounded-full bg-emerald-100/70 blur-3xl" />
       <Container className="relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          {/* Left Content */}
+        <div className="grid items-center gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
           <motion.div
             variants={containerVariants}
             initial="hidden"
             animate="visible"
             className="flex flex-col items-start text-left"
           >
-            <motion.div variants={itemVariants} className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6">
-              <Sprout size={16} />
-              <span>Certified Crop Protection</span>
+            <motion.div variants={itemVariants} className="mb-6 inline-flex items-center gap-2 rounded-full border border-green-800/10 bg-white/75 px-4 py-2 text-sm font-semibold text-[#1B5E20] shadow-sm">
+              <Sprout size={17} />
+              <span>Practical support for Pakistani farmers</span>
             </motion.div>
 
             {username && (
@@ -141,160 +99,120 @@ export function Hero() {
 
             <motion.h1
               variants={itemVariants}
-              className="text-3xl md:text-4xl lg:text-5xl text-black tracking-tight leading-[1.1] mb-6"
-              style={{ fontFamily: '"Segoe UI", sans-serif', fontWeight: 800 }}
+              className="mb-6 max-w-2xl text-4xl font-extrabold leading-[1.08] tracking-tight text-[#102815] sm:text-5xl md:text-6xl lg:text-[4.25rem]"
             >
-              Smart Crop Protection <br className="hidden md:block" />
-              for Modern <span className="text-[#4CAF50]">Agriculture</span>
+              Grow healthier crops with{" "}
+              <span className="text-[#388E3C]">guidance you can trust.</span>
             </motion.h1>
 
-            <motion.p variants={itemVariants} className="text-lg md:text-xl text-foreground/70 max-w-xl mb-8 leading-relaxed">
-              Kisan Guide provides trusted pesticide and crop protection solutions used by farmers worldwide to ensure healthier, stronger yields.
+            <motion.p variants={itemVariants} className="mb-9 max-w-xl text-lg leading-relaxed text-foreground/70 md:text-xl">
+              Get practical crop-care advice, explore protection products, and find nearby agricultural support—all in one place with Kisan Guide.
             </motion.p>
 
-            <motion.div variants={itemVariants} className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-              {/* Primary CTA — gradient fill, glow shadow, shimmer on hover */}
+            <motion.div variants={itemVariants} className="flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
               <Button
                 size="lg"
-                className="relative overflow-hidden h-14 px-9 rounded-full text-base font-bold text-white group
-    bg-gradient-to-r from-[#2E7D32] via-[#43A047] to-[#66BB6A]
-    shadow-[0_6px_30px_rgba(76,175,80,0.5)]
-    hover:shadow-[0_10px_40px_rgba(76,175,80,0.7)]
-    hover:scale-[1.05]
-    transition-all duration-300"
+                className="group relative h-14 overflow-hidden rounded-full bg-gradient-to-r from-[#2E7D32] via-[#43A047] to-[#66BB6A] px-9 text-base font-bold text-white shadow-[0_6px_30px_rgba(76,175,80,0.35)] transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_10px_40px_rgba(76,175,80,0.5)]"
               >
-                {/* Glow layer */}
-                <span className="absolute inset-0 rounded-full bg-gradient-to-r from-green-400/20 to-emerald-500/20 opacity-0 group-hover:opacity-100 transition duration-300" />
-
-                {/* Better shine sweep */}
-                <span className="absolute -left-20 top-0 h-full w-20 bg-white/30 blur-md rotate-12 
-    group-hover:left-[120%] transition-all duration-700" />
-
                 <span className="relative z-10 flex items-center">
                   Explore Products
-                  <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1.5 transition-transform duration-300" />
+                  <ArrowRight className="ml-2 h-5 w-5 transition-transform duration-300 group-hover:translate-x-1.5" />
                 </span>
               </Button>
 
-              {/* Secondary CTA — glass border, soft fill reveal */}
               <Button
                 size="lg"
                 variant="outline"
-                className="relative overflow-hidden h-14 px-9 rounded-full text-base font-semibold group
-    border-[1.5px] border-[#4CAF50]/40
-    text-[#1B5E20]
-    bg-white/10 backdrop-blur-md
-
-    transition-all duration-300 ease-out
-
-    hover:bg-[#4CAF50]/10
-    hover:border-[#4CAF50]
-    hover:text-[#1B5E20]
-    hover:scale-[1.05]
-    hover:shadow-[0_8px_25px_rgba(76,175,80,0.25)]"
+                className="group h-14 rounded-full border-[1.5px] border-[#4CAF50]/40 bg-white/70 px-9 text-base font-semibold text-[#1B5E20] transition-all duration-300 hover:scale-[1.03] hover:border-[#4CAF50] hover:bg-[#4CAF50]/10 hover:shadow-[0_8px_25px_rgba(76,175,80,0.18)]"
               >
-                {/* subtle hover glow */}
-                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 
-    bg-gradient-to-r from-green-400/10 to-emerald-500/10 transition duration-300" />
-
-                <span className="relative z-10 flex items-center">
+                <span className="flex items-center">
                   View Categories
-                  <ArrowRight className="ml-2 w-4 h-4 opacity-60 group-hover:opacity-100 group-hover:translate-x-1 transition-all duration-300" />
+                  <ArrowRight className="ml-2 h-4 w-4 opacity-60 transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100" />
                 </span>
               </Button>
             </motion.div>
+
+            <motion.div variants={itemVariants} className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium text-[#315D38]">
+              <span className="inline-flex items-center gap-2"><Bot size={17} className="text-[#43A047]" /> Crop advice</span>
+              <span className="inline-flex items-center gap-2"><ShoppingBag size={16} className="text-[#43A047]" /> Farm products</span>
+              <span className="inline-flex items-center gap-2"><MapPin size={16} className="text-[#43A047]" /> Nearby help</span>
+            </motion.div>
           </motion.div>
 
-          {/* Right Content - Hero Image */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1, delay: 0.3 }}
-            className="relative"
+            initial={{ opacity: 0, y: 20, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.8, delay: 0.25, ease: "easeOut" }}
+            className="relative mx-auto w-full max-w-[540px] py-6 sm:py-8"
           >
-            <div className="relative aspect-square md:aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl">
-              {/* Fallback image placeholder in case user doesn't have image yet */}
-              <div className="absolute inset-0 bg-gradient-to-tr from-[#1B5E20] to-[#4CAF50] flex items-center justify-center">
-                <Leaf className="w-32 h-32 text-white/50" />
-              </div>
-              Optional: <Image src="/hero_image.png" alt="Agriculture field" fill className="object-cover" priority />
+            <div aria-hidden="true" className="absolute inset-8 rounded-[3rem] bg-gradient-to-br from-green-200/80 via-emerald-100/70 to-lime-100/80 blur-2xl" />
+            <div aria-hidden="true" className="absolute -right-2 top-10 h-24 w-24 rounded-full border border-dashed border-green-700/20 sm:-right-5" />
+            <div className="absolute -right-1 top-4 z-20 hidden items-center gap-3 rounded-2xl border border-green-900/5 bg-white px-4 py-3 shadow-[0_12px_30px_rgba(27,94,32,0.12)] sm:flex">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-100 text-[#2E7D32]">
+                <ShieldCheck size={21} />
+              </span>
+              <span className="text-left">
+                <span className="block text-xs font-bold text-[#1B5E20]">Here for your farm</span>
+                <span className="block text-[11px] text-foreground/60">Advice, products & support</span>
+              </span>
             </div>
 
-            {/* Floating Element over Image */}
-            <motion.div
-              animate={{ y: [0, -10, 0] }}
-              transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-              className="absolute -bottom-6 -left-6 bg-white p-4 rounded-2xl shadow-xl flex items-center gap-4"
-            >
-              <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center text-primary">
-                <ShieldCheck size={24} />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-foreground">100% Certified</p>
-                <p className="text-xs text-foreground/60">Quality Assured</p>
-              </div>
-            </motion.div>
-
-            {/* 🌿 Glassmorphism Stats Bubble — Top Right */}
-            <motion.div
-              initial={{ opacity: 0, y: -10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.8, delay: 0.7, ease: "easeOut" }}
-              className="absolute -top-14 -right-8 z-20"
-            >
-              <motion.div
-                animate={{ y: [0, -8, 0] }}
-                transition={{ repeat: Infinity, duration: 5, ease: "easeInOut", delay: 0.5 }}
-              >
-                <div
-                  className="rounded-2xl px-5 py-4 flex flex-col gap-3 min-w-[170px] relative overflow-hidden"
-                  style={{
-                    background: "rgba(255, 255, 255, 0.18)",
-                    backdropFilter: "blur(18px)",
-                    WebkitBackdropFilter: "blur(18px)",
-                    border: "1px solid rgba(76, 175, 80, 0.35)",
-                    boxShadow: "0 8px 32px rgba(27, 94, 32, 0.18), 0 0 0 1px rgba(255,255,255,0.15) inset",
-                  }}
-                >
-                  {/* Stat Row 1 */}
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                      style={{ background: "linear-gradient(135deg, #4CAF50, #1B5E20)" }}
-                    >
-                      <span className="text-white text-xs font-extrabold">📈</span>
-                    </div>
-                    <div>
-                      <p className="text-black font-extrabold text-sm leading-none">+32% Yield</p>
-                      <p className="text-black/80 text-[10px] font-medium mt-0.5">Increase Proven</p>
-                    </div>
-                  </div>
-
-                  {/* Green divider */}
-                  <div className="h-px bg-gradient-to-r from-transparent via-[#4CAF50]/30 to-transparent" />
-
-                  {/* Stat Row 2 */}
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                      style={{ background: "linear-gradient(135deg, #C9A227, #a07a10)" }}
-                    >
-                      <span className="text-white text-xs font-extrabold">🌍</span>
-                    </div>
-                    <div>
-                      <p className="text-black font-extrabold text-sm leading-none">15+ Regions</p>
-                      <p className="text-black/80 text-[10px] font-medium mt-0.5">Trusted Globally</p>
-                    </div>
-                  </div>
-
-                  {/* Ambient glow orb */}
-                  <div
-                    className="absolute -bottom-4 -right-4 w-16 h-16 rounded-full pointer-events-none"
-                    style={{ background: "radial-gradient(circle, rgba(76,175,80,0.25), transparent 70%)" }}
-                  />
+            <div className="relative rounded-[2rem] border border-white/80 bg-white/80 p-4 shadow-[0_28px_80px_rgba(27,94,32,0.16)] backdrop-blur-xl sm:p-5">
+              <div className="flex items-center justify-between px-1 pb-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4CAF50] to-[#1B5E20] text-white shadow-md shadow-green-900/15">
+                    <Sprout size={22} />
+                  </span>
+                  <span className="text-left">
+                    <span className="block text-sm font-extrabold text-[#173D20]">Kisan Guide</span>
+                    <span className="block text-[11px] font-medium text-foreground/55">Your farming companion</span>
+                  </span>
                 </div>
-              </motion.div>
-            </motion.div>
+                <span className="rounded-full bg-green-50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-green-800">Farm toolkit</span>
+              </div>
+
+              <div className="relative isolate overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-[#174D28] via-[#23743A] to-[#3E9B50] p-6 text-white sm:p-7">
+                <div aria-hidden="true" className="absolute -right-10 -top-12 h-48 w-48 rounded-full border border-white/10" />
+                <div aria-hidden="true" className="absolute -right-2 -top-4 h-32 w-32 rounded-full border border-white/10" />
+                <div aria-hidden="true" className="absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-lime-300/10 blur-2xl" />
+                <div className="relative max-w-[300px] text-left">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-green-50">
+                    <span className="h-1.5 w-1.5 rounded-full bg-lime-300" />
+                    Support for every growing season
+                  </span>
+                  <h2 className="mt-4 text-2xl font-extrabold leading-tight sm:text-3xl">A little guidance can help your farm thrive.</h2>
+                  <p className="mt-3 text-sm leading-relaxed text-green-50/80">Find the right next step for your crops, products, and farm care.</p>
+                </div>
+                <Leaf aria-hidden="true" size={116} strokeWidth={1} className="absolute -bottom-5 -right-4 -rotate-12 text-white/10" />
+                <div aria-hidden="true" className="absolute bottom-5 right-24 h-2 w-2 rounded-full bg-lime-200/80" />
+                <div aria-hidden="true" className="absolute bottom-10 right-16 h-1.5 w-1.5 rounded-full bg-white/50" />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-4 sm:gap-3">
+                <div className="rounded-2xl border border-green-900/5 bg-[#F5FAF5] px-2 py-3 text-center sm:px-3">
+                  <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-green-100 text-[#2E7D32]"><MessageCircle size={18} /></span>
+                  <span className="mt-2 block text-[11px] font-bold leading-tight text-[#234B2B] sm:text-xs">Ask a question</span>
+                </div>
+                <div className="rounded-2xl border border-green-900/5 bg-[#F5FAF5] px-2 py-3 text-center sm:px-3">
+                  <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><ShoppingBag size={18} /></span>
+                  <span className="mt-2 block text-[11px] font-bold leading-tight text-[#234B2B] sm:text-xs">Explore products</span>
+                </div>
+                <div className="rounded-2xl border border-green-900/5 bg-[#F5FAF5] px-2 py-3 text-center sm:px-3">
+                  <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-700"><MapPin size={18} /></span>
+                  <span className="mt-2 block text-[11px] font-bold leading-tight text-[#234B2B] sm:text-xs">Find nearby help</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="absolute -bottom-1 left-0 z-20 flex items-center gap-3 rounded-2xl border border-green-900/5 bg-white px-4 py-3 shadow-[0_12px_30px_rgba(27,94,32,0.12)] sm:-left-5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                <Leaf size={20} />
+              </span>
+              <span className="text-left">
+                <span className="block text-xs font-bold text-[#1B5E20]">Made for real farm needs</span>
+                <span className="block text-[11px] text-foreground/60">Simple tools, all in one place</span>
+              </span>
+            </div>
           </motion.div>
         </div>
       </Container>
