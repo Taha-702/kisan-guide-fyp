@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback, useMemo } from 'react';
-import { Coordinate, FieldData, AnalysisResult } from './field.types';
+import { useState, useCallback } from 'react';
+import { Coordinate, FieldData } from './field.types';
 
 export const useFieldState = () => {
   const [points, setPoints] = useState<Coordinate[]>([]);
@@ -20,18 +20,20 @@ export const useFieldState = () => {
   const calculateArea = useCallback((coords: Coordinate[]) => {
     if (coords.length < 3) return 0;
     
-    // Simple Shoelace formula for area (not perfectly accurate for large areas on sphere but good for farms)
+    const meanLatitude = coords.reduce((sum, point) => sum + point.lat, 0) / coords.length;
+    const metersPerDegree = Math.PI * 6371000 / 180;
+    const projected = coords.map((point) => ({
+      x: point.lng * metersPerDegree * Math.cos(meanLatitude * Math.PI / 180),
+      y: point.lat * metersPerDegree,
+    }));
     let area = 0;
     for (let i = 0; i < coords.length; i++) {
       const j = (i + 1) % coords.length;
-      area += coords[i].lat * coords[j].lng;
-      area -= coords[j].lat * coords[i].lng;
+      area += projected[i].x * projected[j].y;
+      area -= projected[j].x * projected[i].y;
     }
     area = Math.abs(area) / 2;
-    
-    // Convert to approximate acres (rough conversion for small local areas)
-    // In a real app, use @turf/area
-    return area * 247105; // Dummy multiplier for demo
+    return area / 4046.8564224;
   }, []);
 
   const calculatePerimeter = useCallback((coords: Coordinate[]) => {
@@ -50,27 +52,38 @@ export const useFieldState = () => {
     return perimeter;
   }, []);
 
-  const saveField = useCallback(() => {
+  const [saveError, setSaveError] = useState("");
+
+  const saveField = useCallback(async () => {
     if (points.length < 3) return;
-    
-    const newField: FieldData = {
-      id: Math.random().toString(36).substr(2, 9),
-      name: `Field ${new Date().toLocaleDateString()}`,
+    const name = window.prompt("Name this field", `Field ${new Date().toLocaleDateString()}`)?.trim();
+    if (!name) return;
+
+    const area = calculateArea(points);
+    const perimeter = calculatePerimeter(points);
+    setSaveError("");
+    try {
+      const response = await fetch("/api/fields", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, boundary: points, area, perimeter }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save this field.");
+      const saved = result.field;
+      const newField: FieldData = {
+      id: saved.id,
+      name: saved.name,
       boundary: points,
-      area: calculateArea(points),
-      perimeter: calculatePerimeter(points),
+      area: Number(saved.area_acres),
+      perimeter: Number(saved.perimeter_meters),
       status: 'saved',
-      lastAnalysis: {
-        healthIndex: 72 + Math.floor(Math.random() * 15),
-        moisture: 'Medium',
-        ndvi: 0.65 + (Math.random() * 0.1),
-        riskLevel: 'Low',
-        timestamp: new Date().toISOString(),
-      }
-    };
-    
-    setFieldData(newField);
-    setIsDrawing(false);
+      };
+      setFieldData(newField);
+      setIsDrawing(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Unable to save this field.");
+    }
   }, [points, calculateArea, calculatePerimeter]);
 
   return {
@@ -81,6 +94,7 @@ export const useFieldState = () => {
     isDrawing,
     setIsDrawing,
     fieldData,
-    saveField
+    saveField,
+    saveError
   };
 };

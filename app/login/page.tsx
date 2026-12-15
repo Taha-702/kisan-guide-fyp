@@ -8,16 +8,36 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, Leaf } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => setLoading(false), 1800);
+    setError("");
+
+    const formData = new FormData(e.currentTarget);
+    const email = String(formData.get("email") || "").trim();
+    const password = String(formData.get("password") || "");
+
+    try {
+      const supabase = createClient();
+      const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+      if (authError) throw authError;
+      router.replace("/");
+      router.refresh();
+    } catch (authError) {
+      setError(authError instanceof Error ? authError.message : "Unable to sign in.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const containerVariants = {
@@ -75,7 +95,7 @@ export default function LoginPage() {
                 Sign In
               </h1>
               <p className="text-sm text-zinc-500">
-                Don't have an account?{" "}
+                Don&apos;t have an account?{" "}
                 <Link href="/signup" className="text-[#4CAF50] font-semibold hover:underline">
                   Create one free
                 </Link>
@@ -95,6 +115,7 @@ export default function LoginPage() {
                   <Mail className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors duration-200 ${focused === "email" ? "text-[#4CAF50]" : "text-zinc-400"}`} />
                   <Input
                     id="email"
+                    name="email"
                     type="email"
                     placeholder="you@example.com"
                     required
@@ -119,6 +140,7 @@ export default function LoginPage() {
                   <Lock className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors duration-200 ${focused === "password" ? "text-[#4CAF50]" : "text-zinc-400"}`} />
                   <Input
                     id="password"
+                    name="password"
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     required
@@ -135,6 +157,7 @@ export default function LoginPage() {
                   </button>
                 </div>
               </motion.div>
+              {error && <p role="alert" className="text-sm font-medium text-red-600">{error}</p>}
 
               {/* Submit */}
               <motion.div variants={itemVariants} className="pt-2">
@@ -182,6 +205,7 @@ export default function LoginPage() {
                 </button>
               ))}
             </motion.div>
+
           </motion.div>
         </motion.div>
       </div>

@@ -2,13 +2,18 @@
 
 import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Save, Shield, Rocket, Tag } from "lucide-react";
+import { Shield, Rocket, Tag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import Link from "next/link";
 
 export function CartSummary() {
-  const { cart, totalPrice } = useCart();
+  const { cart, totalPrice, clearCart } = useCart();
   const [discountCode, setDiscountCode] = useState("");
   const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+  const [orderId, setOrderId] = useState("");
 
   const ctaText = useMemo(() => {
     if (cart.length === 0) return "Start Building Plan";
@@ -31,10 +36,69 @@ export function CartSummary() {
     }
   };
 
+  const handleCheckout = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setCheckoutError("");
+
+    const formData = new FormData(event.currentTarget);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: formData.get("customerName"),
+          phone: formData.get("phone"),
+          deliveryAddress: formData.get("deliveryAddress"),
+          discountCode: appliedDiscount ? discountCode : "",
+          items: cart.map((item) => ({ id: item.id, quantity: item.quantity })),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to place your order.");
+
+      setOrderId(result.orderId);
+      clearCart();
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : "Unable to place your order.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const finalPrice = totalPrice * (1 - appliedDiscount);
 
   return (
     <div className="mt-12 flex flex-col gap-4">
+      {orderId ? (
+        <div className="p-6 rounded-3xl bg-green-50 border border-green-200 text-green-900">
+          <h3 className="text-xl font-black mb-2">Order placed</h3>
+          <p className="text-sm">Your cash-on-delivery order reference is {orderId}.</p>
+        </div>
+      ) : checkoutOpen ? (
+        <form onSubmit={handleCheckout} className="flex flex-col gap-4 p-6 rounded-3xl bg-white border border-zinc-200 shadow-xl">
+          <h3 className="text-lg font-black text-foreground">Cash-on-delivery details</h3>
+          <input name="customerName" autoComplete="name" required minLength={2} maxLength={120} placeholder="Full name" className="w-full px-4 py-3 rounded-xl border border-zinc-200 text-foreground" />
+          <input name="phone" type="tel" autoComplete="tel" required minLength={5} maxLength={40} placeholder="Phone number" className="w-full px-4 py-3 rounded-xl border border-zinc-200 text-foreground" />
+          <textarea name="deliveryAddress" autoComplete="street-address" required minLength={8} maxLength={1000} placeholder="Delivery address" className="w-full px-4 py-3 rounded-xl border border-zinc-200 text-foreground" />
+          <p className="text-sm text-zinc-600">Final total is calculated from current product prices when the order is placed.</p>
+          {checkoutError && (
+            <div role="alert" className="text-sm font-medium text-red-700">
+              {checkoutError}
+              {checkoutError.toLowerCase().includes("sign in") && (
+                <> <Link href="/login" className="underline font-bold">Sign in</Link> to continue.</>
+              )}
+            </div>
+          )}
+          <div className="flex gap-3">
+            <button type="button" onClick={() => setCheckoutOpen(false)} className="flex-1 py-3 rounded-xl border border-zinc-200 font-bold text-zinc-700">Back</button>
+            <button type="submit" disabled={submitting || cart.length === 0} className="flex-1 py-3 rounded-xl bg-[#2E7D32] text-white font-bold disabled:opacity-50">
+              {submitting ? "Placing order..." : "Place COD order"}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
       {/* Desktop Summary Box (Hidden on mobile sticky) */}
       <div className="hidden sm:flex flex-col gap-6 p-6 rounded-3xl bg-white/80 backdrop-blur-xl border border-zinc-200/80 shadow-xl relative overflow-hidden">
 
@@ -79,6 +143,8 @@ export function CartSummary() {
         </div>
 
         <motion.button
+          type="button"
+          onClick={() => { setCheckoutError(""); setCheckoutOpen(true); }}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           className="relative w-full py-4 rounded-xl text-white font-bold text-lg overflow-hidden group shadow-[0_5px_15px_rgba(76,175,80,0.3)]"
@@ -94,13 +160,13 @@ export function CartSummary() {
       </div>
 
       {/* Mobile Sticky CTA */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur-xl border-t border-zinc-200 z-50 animate-in slide-in-from-bottom-full duration-500 rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
+      <div className={`${checkoutOpen || orderId ? "hidden" : "sm:hidden"} fixed bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur-xl border-t border-zinc-200 z-50 animate-in slide-in-from-bottom-full duration-500 rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)]`}>
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-col">
             <span className="text-xs text-zinc-500 font-bold uppercase">Plan Total</span>
             <span className="text-xl font-black text-foreground"> ${finalPrice.toFixed(2)}</span>
           </div>
-          <button className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-[#2E7D32] to-[#4CAF50] text-white font-bold text-sm shadow-[0_5px_15px_rgba(76,175,80,0.3)] flex items-center justify-center gap-2 relative overflow-hidden">
+          <button type="button" onClick={() => { setCheckoutError(""); setCheckoutOpen(true); }} className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-[#2E7D32] to-[#4CAF50] text-white font-bold text-sm shadow-[0_5px_15px_rgba(76,175,80,0.3)] flex items-center justify-center gap-2 relative overflow-hidden">
             <div className="absolute inset-0 bg-white/20 translate-y-full hover:translate-y-0 transition-transform duration-300" />
             <Shield className="w-4 h-4" />
             {ctaText}

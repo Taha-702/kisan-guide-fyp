@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { UploadCloud, Camera, AlertCircle } from "lucide-react";
+import { UploadCloud, Camera } from "lucide-react";
 import { ScanContext } from "./types";
 import { ScanResult } from "./ScanResult";
 
@@ -9,87 +9,72 @@ interface Props {
   onAskAI: (context: ScanContext) => void;
 }
 
-type ScanState = "idle" | "uploading" | "scanning" | "error" | "success";
-
-const STAGES = [
-  "Analyzing leaf texture...",
-  "Detecting color patterns...",
-  "Matching disease database..."
-];
+type ScanState = "idle" | "scanning" | "error" | "success";
 
 export function ScanMode({ onScanComplete, onAskAI }: Props) {
   const [state, setState] = useState<ScanState>("idle");
-  const [stageIdx, setStageIdx] = useState(0);
-  const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<ScanContext | null>(null);
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
-  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    return () => {
+      if (uploadedImage) URL.revokeObjectURL(uploadedImage);
+    };
+  }, [uploadedImage]);
+
+  const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setUploadedImage(event.target?.result as string);
-        handleUpload();
+    if (!file) return;
+    e.target.value = "";
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setError("Choose a JPEG, PNG, or WebP image up to 10 MB.");
+      setState("error");
+      return;
+    }
+
+    setUploadedImage(URL.createObjectURL(file));
+    setError("");
+    setState("scanning");
+    try {
+      const body = new FormData();
+      body.append("image", file);
+      const response = await fetch("/api/diagnose", { method: "POST", body });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to analyze this image.");
+
+      const scanResult: ScanContext = {
+        id: crypto.randomUUID(),
+        issue: typeof data.issue === "string" ? data.issue : null,
+        confidence: Number(data.confidence) || 0,
+        predictions: Array.isArray(data.predictions) ? data.predictions : [],
       };
-      reader.readAsDataURL(file);
+      setResult(scanResult);
+      setState("success");
+      onScanComplete(scanResult);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Unable to analyze this image.");
+      setState("error");
     }
   };
 
-  // Mock Result Data
-  const MOCK_RESULT: ScanContext = {
-    id: crypto.randomUUID(),
-    issue: "Aphid infestation",
-    severity: "High",
-    recommendation: "Use AgriShield Pro for fast pest control. Apply immediately to affected foliage.",
-    aiTip: "Avoid overwatering to reduce recurrence as aphids thrive in very humid, dense canopies.",
-    productId: "prod-1",
-    confidence: 94
-  };
-
-  const handleUpload = () => {
-    // Simulate an upload action starting the scan
-    setState("scanning");
-    setStageIdx(0);
-    setProgress(0);
-
-    // Simulate multi-stage progress
-    let currentProgress = 0;
-    const interval = setInterval(() => {
-      currentProgress += 2;
-      setProgress(currentProgress);
-
-      if (currentProgress === 30) setStageIdx(1);
-      if (currentProgress === 65) setStageIdx(2);
-
-      if (currentProgress >= 100) {
-        clearInterval(interval);
-        // Successful scan
-        setTimeout(() => {
-          setResult(MOCK_RESULT);
-          setState("success");
-          onScanComplete(MOCK_RESULT);
-        }, 500);
-      }
-    }, 50); // 50 * 50 = ~2.5 seconds total scanning time
-  };
-
   if (state === "success" && result) {
-    return <ScanResult context={result} onReset={() => setState("idle")} onAskAI={() => onAskAI(result)} />;
+    return <ScanResult context={result} onReset={() => { setResult(null); setUploadedImage(null); setState("idle"); }} onAskAI={() => onAskAI(result)} />;
   }
 
   return (
     <div className="flex flex-col h-full bg-[#f8faf8] px-5 py-6">
 
-      {state === "idle" && (
+      {(state === "idle" || state === "error") && (
         <motion.div
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           className="flex-1 flex flex-col"
         >
           <div className="mb-6 text-center">
             <h3 className="text-xl font-bold text-[#1B5E20] mb-2">Diagnose Crop Issues</h3>
-            <p className="text-zinc-500 text-sm">Upload a crop image to detect diseases and get instant, AI-powered solutions.</p>
+            <p className="text-zinc-500 text-sm">Upload a crop image to get a model prediction. Results are not a confirmed diagnosis.</p>
           </div>
+          {error && <p role="alert" className="mb-3 text-center text-sm text-red-700">{error}</p>}
 
           <div
             onClick={() => document.getElementById('upload-input')?.click()}
@@ -137,7 +122,7 @@ export function ScanMode({ onScanComplete, onAskAI }: Props) {
               transition={{ duration: 2.5, ease: "easeOut" }}
               className="absolute inset-0"
               style={{
-                backgroundImage: `url('${uploadedImage || '/images/products/agrishield.png'}')`, // Shows real image
+                backgroundImage: uploadedImage ? `url('${uploadedImage}')` : "none",
                 backgroundSize: "cover",
                 backgroundPosition: "center"
               }}
@@ -155,26 +140,23 @@ export function ScanMode({ onScanComplete, onAskAI }: Props) {
 
           <div className="w-full max-w-[200px] mb-4">
             <div className="h-1.5 bg-zinc-200 rounded-full overflow-hidden w-full">
-              <motion.div
-                style={{ width: `${progress}%` }}
-                className="h-full bg-gradient-to-r from-[#1B5E20] to-[#4CAF50]"
-              />
+              <motion.div animate={{ width: ["15%", "85%", "45%"] }} transition={{ repeat: Infinity, duration: 1.4 }} className="h-full bg-gradient-to-r from-[#1B5E20] to-[#4CAF50]" />
             </div>
             <div className="mt-2 flex justify-between items-center text-xs font-bold text-zinc-400">
-              <span>AI Processing</span>
-              <span>{progress}%</span>
+              <span>Image model</span>
+              <span>Working</span>
             </div>
           </div>
 
           <AnimatePresence mode="wait">
             <motion.p
-              key={stageIdx}
+              key="scan-status"
               initial={{ opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -5 }}
               className="text-[#1B5E20] font-bold text-sm tracking-wide"
             >
-              {STAGES[stageIdx]}
+              Contacting the crop image model...
             </motion.p>
           </AnimatePresence>
 

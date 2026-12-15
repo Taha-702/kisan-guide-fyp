@@ -5,9 +5,51 @@ import { Button } from "@/components/ui/button";
 import { Container } from "../layout/Container";
 import { ArrowRight, Leaf, Sprout, ShieldCheck } from "lucide-react";
 import Image from "next/image";
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 
 export function Hero() {
+  const [username, setUsername] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let supabase: ReturnType<typeof createClient>;
+    try {
+      supabase = createClient();
+    } catch (error) {
+      console.error("Could not load the signed-in user's name:", error);
+      return;
+    }
+
+    const updateUsername = (user: { email?: string; user_metadata?: Record<string, unknown> } | null) => {
+      const fullName = user?.user_metadata?.full_name;
+      const emailName = user?.email?.split("@")[0];
+      const name = typeof fullName === "string" && fullName.trim()
+        ? fullName.trim().split(/\s+/)[0]
+        : emailName;
+      if (active) setUsername(name || null);
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      updateUsername(session?.user ?? null);
+    });
+
+    void supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        updateUsername(data.session?.user ?? null);
+      })
+      .catch((error: unknown) => {
+        console.error("Could not read the user's session for the home greeting:", error);
+      });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
   const containerVariants: Variants = {
     hidden: { opacity: 0 },
     visible: {
@@ -90,6 +132,12 @@ export function Hero() {
               <Sprout size={16} />
               <span>Certified Crop Protection</span>
             </motion.div>
+
+            {username && (
+              <motion.p variants={itemVariants} className="mb-3 text-xl font-bold text-[#1B5E20]">
+                Hello, {username}!
+              </motion.p>
+            )}
 
             <motion.h1
               variants={itemVariants}

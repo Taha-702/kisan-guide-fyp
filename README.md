@@ -18,6 +18,16 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+## Supabase backend setup
+
+1. Create a Supabase project and open its SQL Editor.
+2. Run [`supabase/migrations/20261215000000_initial_backend.sql`](./supabase/migrations/20261215000000_initial_backend.sql) to create the schema, row-level security policies, and initial product rows.
+3. Copy `.env.example` to `.env.local` and fill in the project URL and anon/public key from the Supabase project settings. Keep `.env.local` private; it is ignored by Git.
+4. To enable crop-image diagnosis, configure `ROBOFLOW_API_KEY` and the URL for the correct accessible Roboflow model. Diagnosis is unavailable until both are set.
+5. Start the app with `npm run dev`.
+
+The app uses Supabase Auth for accounts and stores reviews, field boundaries, orders (cash on delivery), and consultation requests in Supabase. Crop diagnosis calls the configured Roboflow model. It is an image-model prediction, not a confirmed diagnosis or treatment recommendation. A live Supabase project and model credentials are required to use these backend features.
+
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Learn More

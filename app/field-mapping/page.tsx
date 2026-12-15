@@ -4,23 +4,16 @@ import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  Map as MapIcon, 
-  Layers, 
-  MousePointer2, 
   Trash2, 
   Save, 
   Navigation, 
-  Activity, 
-  Droplets, 
   CheckCircle2,
-  Search,
   Plus,
-  ShieldAlert
 } from "lucide-react";
-import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/button";
 import { useFieldState } from "./useFieldState";
 import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
 
 // Dynamically import MapView to avoid SSR issues with Leaflet
 const MapView = dynamic(() => import("./MapView"), { 
@@ -44,7 +37,8 @@ export default function FieldMappingPage() {
     isDrawing, 
     setIsDrawing, 
     fieldData, 
-    saveField 
+    saveField,
+    saveError
   } = useFieldState();
 
   const [mapCenter, setMapCenter] = useState<[number, number]>([31.5204, 74.3587]); // Default: Lahore
@@ -71,7 +65,12 @@ export default function FieldMappingPage() {
   };
 
   useEffect(() => {
-    handleGPS();
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setMapCenter([pos.coords.latitude, pos.coords.longitude]),
+      (err) => console.warn("Geolocation error:", err),
+      { enableHighAccuracy: true, timeout: 5000 }
+    );
   }, []);
 
   return (
@@ -135,6 +134,12 @@ export default function FieldMappingPage() {
               disabled={points.length < 3}
             />
           </motion.div>
+          {saveError && (
+            <div role="alert" className="max-w-56 rounded-xl bg-black/80 p-3 text-xs text-red-200">
+              {saveError}
+              {saveError.toLowerCase().includes("sign in") && <> <Link href="/login" className="underline">Sign in</Link>.</>}
+            </div>
+          )}
         </div>
 
         {/* ── RIGHT PANEL (AI ANALYSIS) ── */}
@@ -149,65 +154,23 @@ export default function FieldMappingPage() {
               <div className="h-full bg-black/60 backdrop-blur-3xl border border-white/10 rounded-[40px] flex flex-col overflow-hidden shadow-2xl">
                 {/* Header */}
                 <div className="p-8 border-b border-white/10">
-                  <Badge className="mb-4 bg-green-500/20 text-green-400 border-green-500/30">AI Analysis Active</Badge>
+                  <Badge className="mb-4 bg-green-500/20 text-green-400 border-green-500/30">Field saved</Badge>
                   <h2 className="text-2xl font-black text-white tracking-tighter uppercase">{fieldData.name}</h2>
-                  <p className="text-[10px] text-zinc-500 font-bold tracking-[0.2em] mt-1 italic">SIMULATED SATELLITE DATA</p>
+                  <p className="text-[10px] text-zinc-400 font-bold tracking-[0.15em] mt-1">BOUNDARY DATA SAVED TO YOUR ACCOUNT</p>
                 </div>
 
-                {/* Metrics */}
                 <div className="flex-1 overflow-y-auto p-8 space-y-8 scrollbar-hide">
-                  <MetricCard 
-                    label="Crop Health" 
-                    value={`${fieldData.lastAnalysis?.healthIndex}%`} 
-                    icon={<Activity className="text-green-400" />}
-                    progress={fieldData.lastAnalysis?.healthIndex}
-                  />
-                  <MetricCard 
-                    label="NDVI Score" 
-                    value={fieldData.lastAnalysis?.ndvi.toFixed(2) || "0.00"} 
-                    icon={<MapIcon className="text-blue-400" />}
-                    progress={(fieldData.lastAnalysis?.ndvi || 0) * 100}
-                  />
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-4 rounded-3xl bg-white/5 border border-white/5">
-                      <div className="text-[10px] font-black text-zinc-500 uppercase mb-2">Moisture</div>
-                      <div className="text-lg font-bold text-white flex items-center gap-2">
-                        <Droplets size={16} className="text-cyan-400" />
-                        {fieldData.lastAnalysis?.moisture}
-                      </div>
-                    </div>
-                    <div className="p-4 rounded-3xl bg-white/5 border border-white/5">
-                      <div className="text-[10px] font-black text-zinc-500 uppercase mb-2">Risk</div>
-                      <div className="text-lg font-bold text-white flex items-center gap-2">
-                        <ShieldAlert size={16} className="text-yellow-400" />
-                        {fieldData.lastAnalysis?.riskLevel}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-8 border-t border-white/10">
-                    <h4 className="text-[10px] font-black text-zinc-500 uppercase tracking-[0.2em] mb-4">Field Summary</h4>
-                    <div className="space-y-4">
-                      <div className="flex justify-between">
-                        <span className="text-xs text-zinc-400">Total Area</span>
-                        <span className="text-xs font-bold text-white">{fieldData.area.toFixed(2)} Acres</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-xs text-zinc-400">Perimeter</span>
-                        <span className="text-xs font-bold text-white">{(fieldData.perimeter / 1000).toFixed(2)} km</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-xs text-zinc-400">Status</span>
-                        <span className="text-xs font-bold text-green-400">Ready for Sync</span>
-                      </div>
-                    </div>
+                  <div className="rounded-3xl bg-white/5 border border-white/10 p-5 space-y-4">
+                    <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest">Field measurements</h4>
+                    <div className="flex justify-between"><span className="text-sm text-zinc-400">Area</span><span className="text-sm font-bold text-white">{fieldData.area.toFixed(2)} acres</span></div>
+                    <div className="flex justify-between"><span className="text-sm text-zinc-400">Perimeter</span><span className="text-sm font-bold text-white">{(fieldData.perimeter / 1000).toFixed(2)} km</span></div>
+                    <p className="text-xs leading-relaxed text-zinc-400">Crop-health, moisture, and satellite analysis are not connected in this project.</p>
                   </div>
                 </div>
 
-                {/* Footer Action */}
                 <div className="p-8 bg-white/5 border-t border-white/10">
-                  <Button className="w-full h-14 rounded-2xl bg-green-600 hover:bg-green-500 text-white font-black uppercase tracking-widest text-xs">
-                    Export Field Report
+                  <Button onClick={() => window.print()} className="w-full h-14 rounded-2xl bg-green-600 hover:bg-green-500 text-white font-black uppercase tracking-widest text-xs">
+                    Print Field Details
                   </Button>
                 </div>
               </div>
@@ -223,8 +186,15 @@ export default function FieldMappingPage() {
     </div>
   );
 }
+interface TooltipButtonProps {
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+}
 
-function TooltipButton({ icon, label, onClick, active, disabled }: any) {
+function TooltipButton({ icon, label, onClick, active = false, disabled = false }: TooltipButtonProps) {
   return (
     <div className="relative group">
       <button
@@ -240,30 +210,6 @@ function TooltipButton({ icon, label, onClick, active, disabled }: any) {
       </button>
       <div className="absolute left-16 top-1/2 -translate-y-1/2 px-3 py-1.5 bg-black text-white text-[10px] font-black uppercase tracking-widest rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[2000]">
         {label}
-      </div>
-    </div>
-  );
-}
-
-function MetricCard({ label, value, icon, progress }: any) {
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center">
-            {icon}
-          </div>
-          <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest">{label}</span>
-        </div>
-        <span className="text-lg font-black text-white">{value}</span>
-      </div>
-      <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-        <motion.div 
-          initial={{ width: 0 }}
-          animate={{ width: `${progress}%` }}
-          transition={{ duration: 1.5, ease: "easeOut" }}
-          className="h-full bg-gradient-to-r from-green-600 to-green-400"
-        />
       </div>
     </div>
   );

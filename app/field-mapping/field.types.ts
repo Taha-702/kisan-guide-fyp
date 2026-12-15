@@ -10,13 +10,4 @@ export interface FieldData {
   area: number; // in acres
   perimeter: number; // in meters
   status: 'draft' | 'saved';
-  lastAnalysis?: AnalysisResult;
-}
-
-export interface AnalysisResult {
-  healthIndex: number; // 0-100
-  moisture: 'Low' | 'Medium' | 'High';
-  ndvi: number; // 0-1
-  riskLevel: 'Low' | 'Moderate' | 'High';
-  timestamp: string;
 }

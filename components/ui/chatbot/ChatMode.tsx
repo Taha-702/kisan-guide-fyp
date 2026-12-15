@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, X, Leaf, Info } from "lucide-react";
+import { Send, X, Leaf } from "lucide-react";
 import { ScanContext } from "./types";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -55,7 +55,9 @@ function getResponse(input: string, context?: ScanContext | null): string {
 
   // Context-aware logic
   if (context && (lower.includes("fix") || lower.includes("this") || lower.includes("help") || lower.includes("what"))) {
-    return `Based on your scanned crop returning "${context.issue}", I recommend applying ${context.recommendation}. ${context.aiTip}`;
+    return context.issue
+      ? `The image model detected "${context.issue}" with ${context.confidence}% confidence. This result is not a confirmed diagnosis or treatment recommendation. Please consult a qualified agricultural expert before applying any treatment.`
+      : "The image model did not return a likely match. Try a clear photo of the affected crop, or consult a qualified agricultural expert.";
   }
 
   for (const { keywords, answer } of RESPONSES) {

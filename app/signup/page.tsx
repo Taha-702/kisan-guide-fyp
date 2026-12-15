@@ -8,20 +8,50 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Mail, Lock, User, Phone, ArrowRight, Leaf, CheckCircle } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [message, setMessage] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
+    setMessage("");
+
+    const formData = new FormData(e.currentTarget);
+    const fullName = String(formData.get("name") || "").trim();
+    const email = String(formData.get("email") || "").trim();
+    const phone = String(formData.get("phone") || "").trim();
+    const password = String(formData.get("password") || "");
+    const confirmPassword = String(formData.get("confirmPassword") || "");
+
+    if (password !== confirmPassword) {
+      setMessage("Passwords do not match.");
       setLoading(false);
+      return;
+    }
+
+    try {
+      const supabase = createClient();
+      const { data, error: authError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName, phone } },
+      });
+      if (authError) throw authError;
       setDone(true);
-    }, 1800);
+      setMessage(data.session
+        ? "Your account has been created."
+        : "Check your email to confirm your account before signing in.");
+    } catch (authError) {
+      setMessage(authError instanceof Error ? authError.message : "Unable to create your account.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const containerVariants = {
@@ -85,8 +115,8 @@ export default function SignupPage() {
                 <div className="w-16 h-16 rounded-full bg-[#4CAF50]/10 flex items-center justify-center">
                   <CheckCircle className="w-9 h-9 text-[#4CAF50]" />
                 </div>
-                <h2 className="text-2xl font-extrabold text-[#1B5E20]">You're In!</h2>
-                <p className="text-zinc-500 text-sm">Your Kisan Guide account is ready. Start protecting your crops today.</p>
+                <h2 className="text-2xl font-extrabold text-[#1B5E20]">You&apos;re In!</h2>
+                <p className="text-zinc-500 text-sm">{message}</p>
                 <Link href="/login">
                   <Button className="mt-2 h-11 px-8 rounded-xl bg-gradient-to-r from-[#2E7D32] to-[#4CAF50] text-white font-bold hover:scale-[1.02] transition-transform">
                     Go to Login
@@ -119,7 +149,7 @@ export default function SignupPage() {
                     <Label htmlFor="name" className="text-sm font-semibold text-zinc-600">Full Name</Label>
                     <div className={wrapperClass("name")}>
                       <User className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${focused === "name" ? "text-[#4CAF50]" : "text-zinc-400"}`} />
-                      <Input id="name" type="text" placeholder="Ahmed Khan" required
+                      <Input id="name" name="name" type="text" placeholder="Ahmed Khan" required
                         className={`pl-10 ${inputClass("name")}`}
                         onFocus={() => setFocused("name")} onBlur={() => setFocused(null)} />
                     </div>
@@ -130,7 +160,7 @@ export default function SignupPage() {
                     <Label htmlFor="email" className="text-sm font-semibold text-zinc-600">Email Address</Label>
                     <div className={wrapperClass("email")}>
                       <Mail className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${focused === "email" ? "text-[#4CAF50]" : "text-zinc-400"}`} />
-                      <Input id="email" type="email" placeholder="you@example.com" required
+                      <Input id="email" name="email" type="email" placeholder="you@example.com" required
                         className={`pl-10 ${inputClass("email")}`}
                         onFocus={() => setFocused("email")} onBlur={() => setFocused(null)} />
                     </div>
@@ -141,7 +171,7 @@ export default function SignupPage() {
                     <Label htmlFor="phone" className="text-sm font-semibold text-zinc-600">Phone Number</Label>
                     <div className={wrapperClass("phone")}>
                       <Phone className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${focused === "phone" ? "text-[#4CAF50]" : "text-zinc-400"}`} />
-                      <Input id="phone" type="tel" placeholder="+92 300 0000000"
+                      <Input id="phone" name="phone" type="tel" placeholder="+92 300 0000000"
                         className={`pl-10 ${inputClass("phone")}`}
                         onFocus={() => setFocused("phone")} onBlur={() => setFocused(null)} />
                     </div>
@@ -152,13 +182,24 @@ export default function SignupPage() {
                     <Label htmlFor="password" className="text-sm font-semibold text-zinc-600">Password</Label>
                     <div className={wrapperClass("password")}>
                       <Lock className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${focused === "password" ? "text-[#4CAF50]" : "text-zinc-400"}`} />
-                      <Input id="password" type={showPassword ? "text" : "password"} placeholder="Min. 8 characters" required minLength={8}
+                      <Input id="password" name="password" type={showPassword ? "text" : "password"} placeholder="Min. 8 characters" required minLength={8}
                         className={`pl-10 ${inputClass("password")}`}
                         onFocus={() => setFocused("password")} onBlur={() => setFocused(null)} />
                       <button type="button" onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-[#4CAF50] transition-colors">
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
+                    </div>
+                  </motion.div>
+
+                  {/* Confirm Password */}
+                  <motion.div variants={itemVariants} className="space-y-1.5">
+                    <Label htmlFor="confirmPassword" className="text-sm font-semibold text-zinc-600">Confirm Password</Label>
+                    <div className={wrapperClass("confirmPassword")}>
+                      <Lock className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors ${focused === "confirmPassword" ? "text-[#4CAF50]" : "text-zinc-400"}`} />
+                      <Input id="confirmPassword" name="confirmPassword" type={showPassword ? "text" : "password"} placeholder="Re-enter your password" required minLength={8}
+                        className={`pl-10 ${inputClass("confirmPassword")}`}
+                        onFocus={() => setFocused("confirmPassword")} onBlur={() => setFocused(null)} />
                     </div>
                   </motion.div>
 
@@ -172,6 +213,8 @@ export default function SignupPage() {
                       <Link href="#" className="text-[#4CAF50] hover:underline font-medium">Privacy Policy</Link>
                     </label>
                   </motion.div>
+
+                  {message && <p role="alert" className="text-sm font-medium text-red-600">{message}</p>}
 
                   {/* Submit */}
                   <motion.div variants={itemVariants} className="pt-1">

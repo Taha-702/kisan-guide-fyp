@@ -2,18 +2,22 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Menu, X, Search, ShoppingCart, Leaf } from "lucide-react";
+import { Menu, X, ShoppingCart, Leaf, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NAV_LINKS } from "@/constants";
 import { Container } from "./Container";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCart } from "@/context/CartContext";
+import { createClient } from "@/lib/supabase/client";
+import { useToast } from "@/context/ToastContext";
 
 export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const { totalItems } = useCart();
+  const { toast } = useToast();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -22,6 +26,49 @@ export function Navbar() {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    let supabase: ReturnType<typeof createClient>;
+    try {
+      supabase = createClient();
+    } catch (error) {
+      console.error("Could not initialize authentication in the navigation:", error);
+      return;
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) setIsAuthenticated(Boolean(session));
+    });
+
+    void supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (active) setIsAuthenticated(Boolean(data.session));
+      })
+      .catch((error: unknown) => {
+        console.error("Could not read the current authentication session:", error);
+        if (active) setIsAuthenticated(false);
+      });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleSignOut = async () => {
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      setIsMobileMenuOpen(false);
+      toast("You have been signed out.", "success");
+    } catch (error) {
+      console.error("Could not sign out:", error);
+      toast(error instanceof Error ? error.message : "Could not sign out.", "error");
+    }
+  };
 
   return (
     <header
@@ -71,20 +118,29 @@ export function Navbar() {
             </AnimatePresence>
           </Link>
           <div className="h-6 w-px mx-4 bg-white/20" />
-          <Link href="/login">
-            <Button variant="ghost" className="text-white/90 hover:text-white hover:bg-white/10 font-semibold transition-all duration-200">Log in</Button>
-          </Link>
-          <Link href="/signup">
-            <Button
-              className="relative overflow-hidden text-white font-bold
-                bg-gradient-to-r from-[#2E7D32] to-[#4CAF50]
-                shadow-[0_3px_16px_rgba(76,175,80,0.4)]
-                hover:shadow-[0_5px_22px_rgba(76,175,80,0.6)]
-                hover:scale-[1.04] transition-all duration-300"
-            >
-              Sign Up
+          {isAuthenticated ? (
+            <Button onClick={handleSignOut} variant="ghost" className="text-white/90 hover:text-white hover:bg-white/10 font-semibold transition-all duration-200">
+              <LogOut className="mr-2 h-4 w-4" />
+              Log out
             </Button>
-          </Link>
+          ) : (
+            <>
+              <Link href="/login">
+                <Button variant="ghost" className="text-white/90 hover:text-white hover:bg-white/10 font-semibold transition-all duration-200">Log in</Button>
+              </Link>
+              <Link href="/signup">
+                <Button
+                  className="relative overflow-hidden text-white font-bold
+                    bg-gradient-to-r from-[#2E7D32] to-[#4CAF50]
+                    shadow-[0_3px_16px_rgba(76,175,80,0.4)]
+                    hover:shadow-[0_5px_22px_rgba(76,175,80,0.6)]
+                    hover:scale-[1.04] transition-all duration-300"
+                >
+                  Sign Up
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile Menu Toggle */}
@@ -128,10 +184,21 @@ export function Navbar() {
                   </span>
                 )}
               </Link>
-              <div className="flex items-center gap-4 py-2">
-                <Button variant="ghost" className="w-full">Log in</Button>
-                <Button className="w-full bg-[#4CAF50] hover:bg-[#4CAF50]/90 text-white">Sign Up</Button>
-              </div>
+              {isAuthenticated ? (
+                <Button onClick={handleSignOut} variant="ghost" className="w-full justify-center">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Log out
+                </Button>
+              ) : (
+                <div className="flex items-center gap-4 py-2">
+                  <Link href="/login" onClick={() => setIsMobileMenuOpen(false)} className="w-full">
+                    <Button variant="ghost" className="w-full">Log in</Button>
+                  </Link>
+                  <Link href="/signup" onClick={() => setIsMobileMenuOpen(false)} className="w-full">
+                    <Button className="w-full bg-[#4CAF50] hover:bg-[#4CAF50]/90 text-white">Sign Up</Button>
+                  </Link>
+                </div>
+              )}
             </Container>
           </motion.div>
         )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
@@ -26,24 +26,45 @@ export default function ProductDetailsClient({ initialProduct }: { initialProduc
   });
 
   // Reviews State
-  const [reviews, setReviews] = useState([
-    { id: 1, name: "Ali Khan", rating: 5, text: "After using this, my crops recovered within days. Highly effective!" },
-    { id: 2, name: "Ahmed Raza", rating: 4, text: "Good product, works well but needs proper dosage." }
-  ]);
-  const [newReview, setNewReview] = useState({ name: "", rating: 0, text: "" });
+  const [reviews, setReviews] = useState<{ id: string; author_name: string; rating: number; body: string }[]>([]);
+  const [newReview, setNewReview] = useState({ rating: 0, text: "" });
   const [hoverRating, setHoverRating] = useState(0);
   const [showToast, setShowToast] = useState(false);
+  const [reviewError, setReviewError] = useState("");
 
-  const handleSubmitReview = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/reviews?productId=${encodeURIComponent(initialProduct.id)}`)
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load reviews.");
+        if (active) setReviews(data.reviews);
+      })
+      .catch((error: unknown) => {
+        if (active) setReviewError(error instanceof Error ? error.message : "Unable to load reviews.");
+      });
+    return () => { active = false; };
+  }, [initialProduct.id]);
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newReview.name || !newReview.text || !newReview.rating) return;
-
-    setReviews([{ id: Date.now(), ...newReview }, ...reviews]);
-    setNewReview({ name: "", rating: 0, text: "" });
-    setHoverRating(0);
-
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 3000);
+    setReviewError("");
+    try {
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId: initialProduct.id, rating: newReview.rating, text: newReview.text }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to submit review.");
+      setReviews((current) => [data.review, ...current.filter((review) => review.id !== data.review.id)]);
+      setNewReview({ rating: 0, text: "" });
+      setHoverRating(0);
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 3000);
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : "Unable to submit review.");
+    }
   };
 
   return (
@@ -278,7 +299,7 @@ export default function ProductDetailsClient({ initialProduct }: { initialProduc
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-zinc-100 pb-8 mb-8">
               <div>
                 <h2 className="text-3xl font-bold text-zinc-900 mb-2">Customer Reviews</h2>
-                <p className="text-zinc-500">Real feedback from actual farmers.</p>
+                <p className="text-zinc-500">Reviews submitted by Kisan Guide users.</p>
               </div>
               <div className="mt-6 md:mt-0 text-left md:text-right">
                 <div className="flex items-center gap-2 md:justify-end mb-1">
@@ -294,16 +315,8 @@ export default function ProductDetailsClient({ initialProduct }: { initialProduc
               <h3 className="font-bold text-lg mb-4 text-[#1B5E20]">Write a Review</h3>
               <form onSubmit={handleSubmitReview} className="space-y-4">
                 <div className="flex flex-col sm:flex-row gap-4">
-                  <input
-                    type="text"
-                    aria-label="Your Name"
-                    placeholder="Your Name"
-                    className="flex-1 w-full bg-white px-5 py-3 rounded-xl border border-zinc-200 outline-none focus:border-[#4CAF50] focus:ring-2 focus:ring-[#4CAF50]/20 transition-all font-medium text-zinc-800"
-                    value={newReview.name}
-                    onChange={(e) => setNewReview({ ...newReview, name: e.target.value })}
-                  />
                   <div
-                    className="flex items-center gap-1 bg-white px-4 py-3 sm:py-0 rounded-xl border border-zinc-200 justify-center"
+                    className="flex items-center gap-1 bg-white px-4 py-3 rounded-xl border border-zinc-200 justify-center"
                     role="group"
                     aria-label="Select Rating"
                   >
@@ -330,17 +343,19 @@ export default function ProductDetailsClient({ initialProduct }: { initialProduc
                   aria-label="Your Review"
                   placeholder="Share your experience..."
                   rows={3}
+                  maxLength={2000}
                   className="w-full bg-white px-5 py-4 rounded-xl border border-zinc-200 outline-none focus:border-[#4CAF50] focus:ring-2 focus:ring-[#4CAF50]/20 transition-all resize-none font-medium text-zinc-800"
                   value={newReview.text}
                   onChange={(e) => setNewReview({ ...newReview, text: e.target.value })}
                 />
                 <button
                   type="submit"
-                  disabled={!newReview.name || !newReview.text || !newReview.rating}
+                  disabled={!newReview.text.trim() || !newReview.rating}
                   className="w-full sm:w-auto px-8 py-3 rounded-xl bg-[#1B5E20] text-white font-bold hover:bg-[#4CAF50] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   Submit Review
                 </button>
+                {reviewError && <p role="alert" className="text-sm text-red-700">{reviewError}</p>}
               </form>
             </div>
 
@@ -356,14 +371,14 @@ export default function ProductDetailsClient({ initialProduct }: { initialProduc
                     className="p-6 rounded-2xl border border-zinc-100 bg-white shadow-sm hover:shadow-md transition-shadow"
                   >
                     <div className="flex justify-between items-start mb-3">
-                      <h4 className="font-bold text-zinc-900">{review.name}</h4>
+                      <h4 className="font-bold text-zinc-900">{review.author_name}</h4>
                       <div className="flex gap-1">
                         {[...Array(5)].map((_, i) => (
                           <Star key={i} fill={i < review.rating ? "#C9A227" : "transparent"} stroke={i < review.rating ? "#C9A227" : "#CBD5E1"} className="w-4 h-4" />
                         ))}
                       </div>
                     </div>
-                    <p className="text-zinc-600 leading-relaxed">"{review.text}"</p>
+                    <p className="text-zinc-600 leading-relaxed">&quot;{review.body}&quot;</p>
                   </motion.div>
                 ))}
               </AnimatePresence>

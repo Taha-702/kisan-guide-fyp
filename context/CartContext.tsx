@@ -49,37 +49,47 @@ import { useToast } from "@/context/ToastContext";
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [hydrated, setHydrated] = useState(false);
   const { toast } = useToast();
 
-  // Initialize with dummy data as requested (so we can visually see the cart page)
   useEffect(() => {
-    // We add AgriShield Pro (prod-1) and RootBoost X (prod-6)
-    const product1 = PRODUCTS.find(p => p.id === "prod-1");
-    const product2 = PRODUCTS.find(p => p.id === "prod-6");
-
-    if (product1 && product2) {
-      setCart([
-        {
-          id: product1.id,
-          name: product1.name,
-          price: product1.price,
-          image: product1.image,
-          category: product1.category,
-          quantity: 1,
-          ...deriveTagsFromCategory(product1.category)
-        },
-        {
-          id: product2.id,
-          name: product2.name,
-          price: product2.price,
-          image: product2.image,
-          category: product2.category,
-          quantity: 2,
-          ...deriveTagsFromCategory(product2.category)
+    try {
+      const savedCart = window.localStorage.getItem("kisan-guide-cart");
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart) as CartItem[];
+        if (Array.isArray(parsed)) {
+          setCart(parsed.flatMap((item) => {
+            if (!item || typeof item.id !== "string" || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100) {
+              return [];
+            }
+            const product = PRODUCTS.find((candidate) => candidate.id === item.id);
+            return product
+              ? [{ ...product, quantity: item.quantity, ...deriveTagsFromCategory(product.category) }]
+              : [];
+          }));
         }
-      ]);
+      }
+    } catch (error) {
+      console.error("Could not restore the saved cart:", error);
+      try {
+        window.localStorage.removeItem("kisan-guide-cart");
+      } catch (storageError) {
+        console.error("Could not remove the invalid saved cart:", storageError);
+      }
+    } finally {
+      setHydrated(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (hydrated) {
+      try {
+        window.localStorage.setItem("kisan-guide-cart", JSON.stringify(cart));
+      } catch (error) {
+        console.error("Could not save the cart locally:", error);
+      }
+    }
+  }, [cart, hydrated]);
 
   const addToCart = useCallback((productId: string) => {
     const product = PRODUCTS.find((p) => p.id === productId);
@@ -88,6 +98,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const existing = cart.find((item) => item.id === productId);
 
     if (existing) {
+      if (existing.quantity >= 100) return;
       toast(`${product.name} quantity increased`, "info");
       setCart((prevCart) =>
         prevCart.map((item) =>
@@ -119,7 +130,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [toast]);
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
-    if (quantity < 1) return;
+    if (quantity < 1 || quantity > 100) return;
     setCart((prevCart) =>
       prevCart.map((item) =>
         item.id === productId ? { ...item, quantity } : item

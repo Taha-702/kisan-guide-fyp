@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PhoneCall, MessageCircle, User, MapPin, Clock, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
@@ -15,6 +15,17 @@ interface BottomSheetProps {
 }
 
 export function BottomSheet({ expert, distanceKm, onClose }: BottomSheetProps) {
+  const [message, setMessage] = useState("");
+  const [requestError, setRequestError] = useState("");
+  const [requestSent, setRequestSent] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+
+  useEffect(() => {
+    setMessage("");
+    setRequestError("");
+    setRequestSent(false);
+  }, [expert?.id]);
+
   // Prevent body scroll when bottom sheet is open on mobile
   useEffect(() => {
     if (expert) {
@@ -39,6 +50,28 @@ export function BottomSheet({ expert, distanceKm, onClose }: BottomSheetProps) {
     // Dynamic message
     const text = encodeURIComponent(`Hello ${expert.name}, I need help with my crops.`);
     window.open(`https://wa.me/${expert.whatsapp}?text=${text}`, '_blank');
+  };
+
+  const handleConsultation = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!expert) return;
+    setRequesting(true);
+    setRequestError("");
+    try {
+      const response = await fetch("/api/consultations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expertId: expert.id, message }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to send consultation request.");
+      setRequestSent(true);
+      setMessage("");
+    } catch (error) {
+      setRequestError(error instanceof Error ? error.message : "Unable to send consultation request.");
+    } finally {
+      setRequesting(false);
+    }
   };
 
   return (
@@ -148,6 +181,30 @@ export function BottomSheet({ expert, distanceKm, onClose }: BottomSheetProps) {
               </div>
 
               {/* Actions Bottom */}
+              <form onSubmit={handleConsultation} className="space-y-2">
+                <label htmlFor="consultation-message" className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Request a consultation</label>
+                <textarea
+                  id="consultation-message"
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                  minLength={3}
+                  maxLength={2000}
+                  required
+                  rows={3}
+                  placeholder={`Describe what help you need from ${expert.name}`}
+                  className="w-full rounded-xl border border-zinc-200 p-3 text-sm text-zinc-800"
+                />
+                <button type="submit" disabled={requesting || requestSent} className="w-full rounded-xl bg-[#1B5E20] py-3 text-sm font-bold text-white disabled:opacity-60">
+                  {requestSent ? "Request sent" : requesting ? "Sending request..." : "Send consultation request"}
+                </button>
+                {requestError && (
+                  <p role="alert" className="text-xs text-red-700">
+                    {requestError}
+                    {requestError.toLowerCase().includes("sign in") && <> <Link href="/login" className="underline font-bold">Sign in</Link> first.</>}
+                  </p>
+                )}
+              </form>
+
               <div className="flex flex-col sm:flex-row gap-3 mt-2">
                 <button
                   onClick={handleWhatsApp}
