@@ -70,7 +70,7 @@ export default function SignupPage() {
     `relative rounded-xl transition-all duration-300 ${focused === field ? "ring-2 ring-[#4CAF50]/40" : ""}`;
 
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex bg-[#f3f0e5]">
 
       {/* ── LEFT: Visual Panel ── */}
       <div className="hidden lg:block lg:w-[45%] xl:w-1/2 h-screen sticky top-0">
@@ -81,7 +81,7 @@ export default function SignupPage() {
       </div>
 
       {/* ── RIGHT: Form Panel ── */}
-      <div className="flex-1 min-h-screen overflow-y-auto flex items-center justify-center bg-gradient-to-br from-green-50 via-emerald-50 to-green-100 px-6 py-12">
+      <div className="flex-1 min-h-screen overflow-y-auto flex items-center justify-center bg-[#f3f0e5] px-6 py-12">
 
         <div className="absolute top-0 right-0 w-96 h-96 bg-green-200/30 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-72 h-72 bg-emerald-200/20 rounded-full blur-3xl pointer-events-none" />
@@ -103,7 +103,7 @@ export default function SignupPage() {
           {/* Card */}
           <motion.div
             variants={itemVariants}
-            className="bg-white/70 backdrop-blur-xl border border-white/60 rounded-3xl shadow-2xl shadow-green-900/10 p-8 md:p-10"
+            className="rounded-[1.5rem] border border-[#d8d5c7] bg-[#fffdf6] p-8 shadow-[0_24px_70px_rgba(35,52,40,0.12)] md:p-10"
           >
             {done ? (
               /* ✅ Success state */
@@ -128,14 +128,14 @@ export default function SignupPage() {
                 {/* Header */}
                 <motion.div variants={itemVariants} className="mb-7">
                   <h1
-                    className="text-2xl md:text-3xl text-[#1B5E20] mb-2"
+                    className="mb-2 text-3xl text-[#21372b] md:text-4xl"
                     style={{ fontFamily: '"Segoe UI", sans-serif', fontWeight: 800 }}
                   >
                     Create Account
                   </h1>
                   <p className="text-sm text-zinc-500">
                     Already have an account?{" "}
-                    <Link href="/login" className="text-[#4CAF50] font-semibold hover:underline">
+                    <Link href="/login" className="font-semibold text-[#b45d3c] hover:underline">
                       Sign in here
                     </Link>
                   </p>
@@ -208,9 +208,9 @@ export default function SignupPage() {
                     <input type="checkbox" id="terms" required className="mt-0.5 accent-[#4CAF50] w-4 h-4 cursor-pointer" />
                     <label htmlFor="terms" className="text-xs text-zinc-500 leading-relaxed">
                       I agree to the{" "}
-                      <Link href="#" className="text-[#4CAF50] hover:underline font-medium">Terms of Service</Link>{" "}
+                      <Link href="#"                       className="font-medium text-[#b45d3c] hover:underline">Terms of Service</Link>{" "}
                       and{" "}
-                      <Link href="#" className="text-[#4CAF50] hover:underline font-medium">Privacy Policy</Link>
+                      <Link href="#" className="font-medium text-[#b45d3c] hover:underline">Privacy Policy</Link>
                     </label>
                   </motion.div>
 
@@ -222,9 +222,9 @@ export default function SignupPage() {
                       type="submit"
                       disabled={loading}
                       className="w-full h-12 rounded-xl font-bold text-white text-base relative overflow-hidden group
-                        bg-gradient-to-r from-[#2E7D32] to-[#4CAF50]
-                        shadow-[0_4px_20px_rgba(76,175,80,0.4)]
-                        hover:shadow-[0_6px_28px_rgba(76,175,80,0.6)]
+                        bg-[#244a37]
+                        shadow-[0_8px_20px_rgba(36,74,55,0.2)]
+                        hover:bg-[#315e45]
                         hover:scale-[1.02] transition-all duration-300 disabled:opacity-70"
                     >
                       <span className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />

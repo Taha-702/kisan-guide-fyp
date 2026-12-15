@@ -12,6 +12,18 @@ interface Message {
   ts: string;
 }
 
+const CHAT_STORAGE_KEY = "kisan-guide-chat-messages";
+
+function isStoredMessage(value: unknown): value is Message {
+  return value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    "id" in value && typeof value.id === "string" &&
+    "role" in value && (value.role === "user" || value.role === "bot") &&
+    "text" in value && typeof value.text === "string" &&
+    "ts" in value && typeof value.ts === "string";
+}
+
 // ─── Mock Knowledge Base ─────────────────────────────────────────────────────
 const RESPONSES: { keywords: string[]; answer: string }[] = [
   {
@@ -70,24 +82,56 @@ function timestamp() {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+function getInitialMessages(): Message[] {
+  const welcomeMessage: Message = {
+    id: "welcome",
+    role: "bot",
+    text: "👋 Hi! I'm your Kisan Guide assistant. Ask me anything about crop protection, products, or smart farming!",
+    ts: timestamp(),
+  };
+  if (typeof window === "undefined") return [welcomeMessage];
+
+  try {
+    const savedMessages = window.localStorage.getItem(CHAT_STORAGE_KEY);
+    if (!savedMessages) return [welcomeMessage];
+
+    const parsed: unknown = JSON.parse(savedMessages);
+    if (!Array.isArray(parsed)) throw new Error("Saved chat history is not a message list.");
+    const restoredMessages = parsed.filter(isStoredMessage);
+    if (restoredMessages.length !== parsed.length) {
+      console.error("Some invalid saved chat messages were skipped.");
+    }
+    return restoredMessages.length > 0 || parsed.length === 0 ? restoredMessages : [welcomeMessage];
+  } catch (error) {
+    console.error("Could not restore saved chat history:", error);
+    try {
+      window.localStorage.removeItem(CHAT_STORAGE_KEY);
+    } catch (storageError) {
+      console.error("Could not remove invalid saved chat history:", storageError);
+    }
+    return [welcomeMessage];
+  }
+}
+
 interface Props {
   scanContext: ScanContext | null;
   clearContext: () => void;
 }
 
 export function ChatMode({ scanContext, clearContext }: Props) {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "welcome",
-      role: "bot",
-      text: "👋 Hi! I'm your Kisan Guide assistant. Ask me anything about crop protection, products, or smart farming!",
-      ts: timestamp(),
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>(getInitialMessages);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages));
+    } catch (error) {
+      console.error("Could not save chat history:", error);
+    }
+  }, [messages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -96,26 +140,49 @@ export function ChatMode({ scanContext, clearContext }: Props) {
   // If scanContext is newly added, we don't necessarily push a message, but we show a badge.
   // The badge acts as visual proof to the user that AI is aware.
 
-  const send = () => {
+  const send = async () => {
     const text = input.trim();
-    if (!text) return;
+    if (!text || text.length > 1000 || typing) return;
 
     const userMsg: Message = { id: crypto.randomUUID(), role: "user", text, ts: timestamp() };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setTyping(true);
 
-    const delay = 800 + Math.random() * 600;
-    setTimeout(() => {
-      setTyping(false);
-      const botMsg: Message = {
-        id: crypto.randomUUID(),
-        role: "bot",
-        text: getResponse(text, scanContext),
-        ts: timestamp(),
-      };
-      setMessages((prev) => [...prev, botMsg]);
-    }, delay);
+    let reply = getResponse(text, scanContext);
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          history: messages.slice(-20).map((message) => ({
+            role: message.role === "bot" ? "assistant" : "user",
+            text: message.text,
+          })),
+        }),
+      });
+      const result: unknown = await response.json();
+      if (
+        response.ok &&
+        result && typeof result === "object" &&
+        (!("fallback" in result) || result.fallback !== true) &&
+        "reply" in result && typeof result.reply === "string" && result.reply.trim()
+      ) {
+        reply = result.reply.trim();
+      }
+    } catch {
+      // Keep the existing keyword replies available when the API cannot be reached.
+    }
+
+    setTyping(false);
+    const botMsg: Message = {
+      id: crypto.randomUUID(),
+      role: "bot",
+      text: reply,
+      ts: timestamp(),
+    };
+    setMessages((prev) => [...prev, botMsg]);
   };
 
   const handleKey = (e: React.KeyboardEvent) => {
@@ -208,6 +275,7 @@ export function ChatMode({ scanContext, clearContext }: Props) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKey}
+            maxLength={1000}
             placeholder="Ask about crops, products…"
             disabled={typing}
             className="

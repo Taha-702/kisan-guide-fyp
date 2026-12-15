@@ -4,7 +4,17 @@ import { motion, Variants } from "framer-motion";
 import { Container } from "../layout/Container";
 import { CATEGORIES } from "@/data/categories";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
-import * as LucideIcons from "lucide-react";
+import Image from "next/image";
+import { Bug, Leaf, ShieldAlert, Sprout, Sun, TrendingUp } from "lucide-react";
+
+const CATEGORY_ICONS: Record<string, typeof Leaf> = {
+  Bug,
+  Leaf,
+  ShieldAlert,
+  Sprout,
+  Sun,
+  TrendingUp,
+};
 
 export function Categories() {
   const { ref, controls, variants } = useScrollReveal();
@@ -53,20 +63,22 @@ export function Categories() {
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
         >
           {CATEGORIES.map((category) => {
-            const Icon =
-              (LucideIcons as any)[category.icon] || LucideIcons.Leaf;
+            const Icon = CATEGORY_ICONS[category.icon] || Leaf;
 
             return (
               <motion.div key={category.id} variants={variants}>
                 <div className="group relative h-[280px] rounded-2xl overflow-hidden cursor-pointer">
 
                   {/* Background Image */}
-                  <div
-                    className="absolute inset-0 bg-cover bg-center brightness-75 transition-transform duration-500 group-hover:scale-110"
-                    style={{
-                      backgroundImage: `url(${category.image})`,
-                    }}
-                  />
+                  <div className="absolute inset-0">
+                    <Image
+                      src={category.image}
+                      alt=""
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover object-center brightness-75 transition-transform duration-500 group-hover:scale-110"
+                    />
+                  </div>
 
                   {/* Dark Gradient Overlay */}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
