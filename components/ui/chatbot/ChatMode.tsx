@@ -24,58 +24,21 @@ function isStoredMessage(value: unknown): value is Message {
     "ts" in value && typeof value.ts === "string";
 }
 
-// ─── Mock Knowledge Base ─────────────────────────────────────────────────────
-const RESPONSES: { keywords: string[]; answer: string }[] = [
-  {
-    keywords: ["protect", "protection", "pesticide", "pest"],
-    answer: "🌾 For optimal crop protection, use AgriShield Pro for broad-spectrum pest control. Apply early morning or late evening. Always wear PPE and follow the dosage guide on the label.",
-  },
-  {
-    keywords: ["fungicide", "fungal", "mold", "disease", "blight"],
-    answer: "🍃 Fungal diseases are best managed with CropGuard Max. Apply preventively 7–10 days before expected wet weather. Our EcoGreen line is certified for organic fields.",
-  },
-  {
-    keywords: ["fertilizer", "fertilise", "nutrient", "growth", "yield"],
-    answer: "📈 Pair our Smart Fertilizer range with your regular pesticide schedule. Balanced NPK ratios improve yield by up to 32%. Check our crop-specific guides in the dashboard.",
-  },
-  {
-    keywords: ["organic", "eco", "natural", "safe", "certified"],
-    answer: "🌿 Our EcoGreen lineup is fully ISO-certified for organic farming. Look for the green leaf badge on any product to confirm organic compatibility.",
-  },
-  {
-    keywords: ["delivery", "shipping", "order", "fast"],
-    answer: "🚚 We offer nationwide fast delivery — most orders reach your farm within 2–3 business days. Bulk orders qualify for our express farm-door delivery service.",
-  },
-  {
-    keywords: ["rain", "weather", "water", "irrigation"],
-    answer: "🌧️ Our premium formulations feature advanced rainfast technology. If the product dries for at least 2 hours before rainfall, efficacy is maintained. No re-application needed!",
-  },
-  {
-    keywords: ["price", "cost", "discount", "bulk", "offer"],
-    answer: "💰 We offer tiered bulk pricing for cooperatives and large-scale farmers. Contact our sales team via the Contact section for a custom quote.",
-  },
-  {
-    keywords: ["hello", "hi", "hey", "start"],
-    answer: "👋 Hello, farmer! I'm your Kisan Guide assistant. Ask me anything about crop protection, products, delivery, or organic farming. How can I help?",
-  },
-];
+function getUnavailableMessage(
+  reason: "not_configured" | "upstream_unavailable",
+  context: ScanContext | null
+): string {
+  const imageNote = context?.source === "demo"
+    ? " The attached crop scan is a random demo sample and is not based on your photo."
+    : context?.summary
+      ? ` The image analysis noted: ${context.summary} This is not a confirmed diagnosis.`
+      : "";
 
-const FALLBACK = "🌱 Great question! Our AI agronomist team will have a precise answer for you soon. In the meantime, visit our Contact section for expert support.";
-
-function getResponse(input: string, context?: ScanContext | null): string {
-  const lower = input.toLowerCase();
-
-  // Context-aware logic
-  if (context && (lower.includes("fix") || lower.includes("this") || lower.includes("help") || lower.includes("what"))) {
-    return context.issue
-      ? `The image model detected "${context.issue}" with ${context.confidence}% confidence. This result is not a confirmed diagnosis or treatment recommendation. Please consult a qualified agricultural expert before applying any treatment.`
-      : "The image model did not return a likely match. Try a clear photo of the affected crop, or consult a qualified agricultural expert.";
+  if (reason === "not_configured") {
+    return `The AI assistant is not configured for this deployment. Add GEMINI_API_KEY in Vercel Project Settings → Environment Variables, then redeploy.${imageNote} For crop-specific help, use Nearby Help to contact an agricultural expert.`;
   }
 
-  for (const { keywords, answer } of RESPONSES) {
-    if (keywords.some((kw) => lower.includes(kw))) return answer;
-  }
-  return FALLBACK;
+  return `I couldn't reach the AI service just now, so I don't want to guess about your crop.${imageNote} Please try again shortly or use Nearby Help to contact an agricultural expert.`;
 }
 
 function timestamp() {
@@ -149,7 +112,8 @@ export function ChatMode({ scanContext, clearContext }: Props) {
     setInput("");
     setTyping(true);
 
-    let reply = getResponse(text, scanContext);
+    let reply: string | null = null;
+    let fallbackReason: "not_configured" | "upstream_unavailable" = "upstream_unavailable";
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -160,26 +124,40 @@ export function ChatMode({ scanContext, clearContext }: Props) {
             role: message.role === "bot" ? "assistant" : "user",
             text: message.text,
           })),
+          cropContext: scanContext
+            ? {
+                issue: scanContext.issue,
+                summary: scanContext.summary ?? null,
+                severity: scanContext.severity,
+                medicine: scanContext.medicine,
+                confidence: scanContext.confidence,
+                source: scanContext.source ?? "demo",
+              }
+            : undefined,
         }),
       });
       const result: unknown = await response.json();
-      if (
-        response.ok &&
-        result && typeof result === "object" &&
-        (!("fallback" in result) || result.fallback !== true) &&
-        "reply" in result && typeof result.reply === "string" && result.reply.trim()
-      ) {
-        reply = result.reply.trim();
+      if (result && typeof result === "object") {
+        if ("fallback" in result && result.fallback === true) {
+          if ("reason" in result && result.reason === "not_configured") {
+            fallbackReason = "not_configured";
+          }
+        } else if (response.ok && "reply" in result && typeof result.reply === "string" && result.reply.trim()) {
+          reply = result.reply.trim();
+        }
       }
-    } catch {
-      // Keep the existing keyword replies available when the API cannot be reached.
+      if (!response.ok) {
+        console.error("Chat API returned an unsuccessful response:", response.status);
+      }
+    } catch (error) {
+      console.error("Could not reach the chat API:", error);
     }
 
     setTyping(false);
     const botMsg: Message = {
       id: crypto.randomUUID(),
       role: "bot",
-      text: reply,
+      text: reply ?? getUnavailableMessage(fallbackReason, scanContext),
       ts: timestamp(),
     };
     setMessages((prev) => [...prev, botMsg]);
@@ -210,7 +188,7 @@ export function ChatMode({ scanContext, clearContext }: Props) {
               </div>
               <div className="text-xs">
                 <span className="font-bold text-[#1B5E20]">Crop context attached</span>
-                <p className="text-zinc-600 truncate max-w-[200px]">{scanContext.issue}</p>
+                <p className="text-zinc-600 truncate max-w-[200px]">{scanContext.issue || scanContext.summary || "Image analysis attached"}</p>
               </div>
             </div>
             <button onClick={clearContext} className="w-5 h-5 rounded-full bg-zinc-100 flex items-center justify-center hover:bg-zinc-200 text-zinc-500 transition-colors">

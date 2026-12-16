@@ -15,6 +15,8 @@ SAFETY: Never give an exact pesticide dose; tell the farmer to follow the produc
 STORE CATALOG: These are the sample products currently displayed by the storefront. Use these exact names, categories, and displayed USD prices when asked about the catalog. The descriptions are sample listing text, not proof of efficacy, certification, or suitability for a particular crop.
 ${catalog}
 The app does not track inventory or stock status. Never say a product is in stock or out of stock; explain that stock availability is not shown in the app. Do not invent prices, discounts, product details, or expert details.
+Only mention a product or price if its exact name and price appear in the catalog above. Product listings do not prove that a product is suitable for a particular crop or disease; for treatment selection, recommend consulting a local agricultural expert rather than guessing.
+When scan context includes a possible medicine match, describe it only as an unverified catalog match. Do not claim it treats the issue; advise checking the product label and consulting a local agricultural expert. If the scan source is demo, state that its disease, severity, confidence, and medicine are random sample values not derived from the uploaded image.
 
 APP FLOWS:
 - Browse the catalog at Products. Users can search/filter products, open details, and add products to the cart.
@@ -23,7 +25,7 @@ APP FLOWS:
 - Nearby Help uses the user's location to find experts. If location is unavailable, the map falls back to Lahore. A consultation request requires sign-in; phone and WhatsApp actions may also be available.
 - Smart Fields lets a user draw a field boundary, see estimated area and perimeter, and save it to their account. Satellite, moisture, and crop-health analysis are not connected.
 - Precision Dose is a demo calculator using fixed sample rules, not a validated pesticide recommendation. Do not provide exact pesticide doses.
-- Crop Scan accepts JPEG, PNG, or WebP images up to 10 MB and may return a configured image model's prediction. A prediction is not a confirmed diagnosis or treatment recommendation.
+- Crop Scan accepts JPEG, PNG, or WebP images up to 10 MB. Without a configured Roboflow model it returns a clearly labelled random demo sample, not an image-based result.
 - Case studies, testimonials, product listings, and expert profiles include sample content. Do not present sample claims or contact details as verified facts.
 - Contact and newsletter forms are visual demonstrations and do not currently submit to a backend.`;
 }
@@ -36,12 +38,21 @@ interface ChatHistoryEntry {
   text: string;
 }
 
-function fallbackResponse() {
-  return NextResponse.json({ reply: null, fallback: true });
+function fallbackResponse(reason: "not_configured" | "upstream_unavailable") {
+  return NextResponse.json({ reply: null, fallback: true, reason });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+interface CropContext {
+  issue: string | null;
+  summary: string | null;
+  severity: "mild" | "moderate" | "severe" | "unclear";
+  medicine: string | null;
+  confidence: number | null;
+  source: "roboflow" | "demo";
 }
 
 export async function POST(request: NextRequest) {
@@ -63,6 +74,34 @@ export async function POST(request: NextRequest) {
       { error: "Message is required and must be 1000 characters or fewer." },
       { status: 400 }
     );
+  }
+
+  let cropContext: CropContext | null = null;
+  if (payload.cropContext !== undefined) {
+    if (!isRecord(payload.cropContext)) {
+      return NextResponse.json({ error: "Crop context must be an object." }, { status: 400 });
+    }
+    const { issue, summary, severity, medicine, confidence, source } = payload.cropContext;
+    const allowedSeverities = ["mild", "moderate", "severe", "unclear"] as const;
+    if (
+      (issue !== null && (typeof issue !== "string" || issue.length > 120)) ||
+      (summary !== null && (typeof summary !== "string" || summary.length > 600)) ||
+      typeof severity !== "string" || !allowedSeverities.some((value) => value === severity) ||
+      (medicine !== null && (typeof medicine !== "string" || medicine.length > 100)) ||
+      (confidence !== null && (typeof confidence !== "number" || confidence < 0 || confidence > 100)) ||
+      (source !== "roboflow" && source !== "demo")
+    ) {
+      return NextResponse.json({ error: "Crop context contains invalid analysis text." }, { status: 400 });
+    }
+    const validatedSeverity = allowedSeverities.find((value) => value === severity) ?? "unclear";
+    cropContext = {
+      issue: typeof issue === "string" ? issue : null,
+      summary: typeof summary === "string" ? summary : null,
+      severity: validatedSeverity,
+      medicine: typeof medicine === "string" ? medicine : null,
+      confidence: typeof confidence === "number" ? confidence : null,
+      source,
+    };
   }
 
   const history: ChatHistoryEntry[] = [];
@@ -91,7 +130,7 @@ export async function POST(request: NextRequest) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("Gemini chat is unavailable because GEMINI_API_KEY is not configured.");
-    return fallbackResponse();
+    return fallbackResponse("not_configured");
   }
 
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
@@ -113,7 +152,19 @@ export async function POST(request: NextRequest) {
             role: entry.role === "assistant" ? "model" : "user",
             parts: [{ text: entry.text }],
           })),
-          { role: "user", parts: [{ text: message.trim() }] },
+          {
+            role: "user",
+            parts: [
+              { text: message.trim() },
+              ...(cropContext
+                ? [{
+                    text: cropContext.source === "demo"
+                      ? `Crop scan demo sample: disease "${cropContext.issue}", example confidence ${cropContext.confidence ?? "not available"}%, sample severity "${cropContext.severity}", sample catalog medicine "${cropContext.medicine ?? "none"}". These are random demo values and are NOT derived from the uploaded photo. Do not present them as a diagnosis or treatment recommendation.`
+                      : `Current Roboflow crop-image prediction (not a confirmed diagnosis): ${cropContext.issue ?? "No likely issue was identified."} with ${cropContext.confidence ?? "unknown"}% model confidence. Severity estimate: ${cropContext.severity}.${cropContext.medicine ? ` Possible unverified catalog medicine match: ${cropContext.medicine}; do not treat it as a confirmed recommendation.` : ""}`,
+                  }]
+                : []),
+            ],
+          },
         ],
       }),
       cache: "no-store",
@@ -122,7 +173,7 @@ export async function POST(request: NextRequest) {
 
     if (!geminiResponse.ok) {
       console.error("Gemini chat request failed with status", geminiResponse.status);
-      return fallbackResponse();
+      return fallbackResponse("upstream_unavailable");
     }
 
     const result: unknown = await geminiResponse.json();
@@ -147,6 +198,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ reply });
   } catch (error) {
     console.error("Gemini chat request failed:", error);
-    return fallbackResponse();
+    return fallbackResponse("upstream_unavailable");
   }
 }

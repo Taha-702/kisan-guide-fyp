@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { UploadCloud, Camera } from "lucide-react";
 import { ScanContext } from "./types";
@@ -11,11 +11,49 @@ interface Props {
 
 type ScanState = "idle" | "scanning" | "error" | "success";
 
+const MAX_SOURCE_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_REQUEST_IMAGE_BYTES = 3.5 * 1024 * 1024;
+
+async function prepareImageForUpload(file: File): Promise<File> {
+  if (file.size <= MAX_REQUEST_IMAGE_BYTES) return file;
+
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const context = canvas.getContext("2d");
+  if (!context) {
+    image.close();
+    throw new Error("This browser could not prepare the image for upload.");
+  }
+
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+
+  const compressed = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => blob ? resolve(blob) : reject(new Error("Could not prepare this image for upload.")),
+      "image/jpeg",
+      0.78
+    );
+  });
+  if (compressed.size > MAX_REQUEST_IMAGE_BYTES) {
+    throw new Error("This image is still too large after compression. Choose a smaller crop photo.");
+  }
+
+  return new File([compressed], "crop-image.jpg", { type: "image/jpeg" });
+}
+
 export function ScanMode({ onScanComplete, onAskAI }: Props) {
   const [state, setState] = useState<ScanState>("idle");
   const [result, setResult] = useState<ScanContext | null>(null);
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     return () => {
@@ -23,22 +61,22 @@ export function ScanMode({ onScanComplete, onAskAI }: Props) {
     };
   }, [uploadedImage]);
 
-  const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const analyzeFile = async (file?: File) => {
     if (!file) return;
-    e.target.value = "";
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > MAX_SOURCE_IMAGE_BYTES) {
       setError("Choose a JPEG, PNG, or WebP image up to 10 MB.");
       setState("error");
       return;
     }
 
-    setUploadedImage(URL.createObjectURL(file));
+    const imagePreview = URL.createObjectURL(file);
+    setUploadedImage(imagePreview);
     setError("");
     setState("scanning");
     try {
+      const uploadFile = await prepareImageForUpload(file);
       const body = new FormData();
-      body.append("image", file);
+      body.append("image", uploadFile);
       const response = await fetch("/api/diagnose", { method: "POST", body });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to analyze this image.");
@@ -46,8 +84,15 @@ export function ScanMode({ onScanComplete, onAskAI }: Props) {
       const scanResult: ScanContext = {
         id: crypto.randomUUID(),
         issue: typeof data.issue === "string" ? data.issue : null,
-        confidence: Number(data.confidence) || 0,
+        confidence: typeof data.confidence === "number" ? data.confidence : null,
         predictions: Array.isArray(data.predictions) ? data.predictions : [],
+        severity: data.severity === "mild" || data.severity === "moderate" || data.severity === "severe"
+          ? data.severity
+          : "unclear",
+        medicine: typeof data.medicine === "string" ? data.medicine : null,
+        source: data.source === "roboflow" || data.source === "demo" ? data.source : undefined,
+        summary: typeof data.summary === "string" ? data.summary : null,
+        imagePreview,
       };
       setResult(scanResult);
       setState("success");
@@ -56,6 +101,12 @@ export function ScanMode({ onScanComplete, onAskAI }: Props) {
       setError(requestError instanceof Error ? requestError.message : "Unable to analyze this image.");
       setState("error");
     }
+  };
+
+  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    void analyzeFile(file);
   };
 
   if (state === "success" && result) {
@@ -76,12 +127,37 @@ export function ScanMode({ onScanComplete, onAskAI }: Props) {
           </div>
           {error && <p role="alert" className="mb-3 text-center text-sm text-red-700">{error}</p>}
 
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            id="upload-input"
+            className="hidden"
+            onChange={onFileChange}
+          />
           <div
-            onClick={() => document.getElementById('upload-input')?.click()}
-            className="flex-1 border-2 border-dashed border-green-300/60 rounded-3xl bg-white/50 backdrop-blur-md flex flex-col items-center justify-center gap-4 cursor-pointer hover:bg-green-50/50 hover:border-[#4CAF50] hover:shadow-[0_0_30px_rgba(76,175,80,0.15)] transition-all duration-300 group relative overflow-hidden"
+            role="button"
+            tabIndex={0}
+            aria-label="Choose a crop image to analyze"
+            onClick={() => fileInputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              void analyzeFile(e.dataTransfer.files?.[0]);
+            }}
+            className={`group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border-2 border-dashed bg-white/50 backdrop-blur-md transition-all duration-300 hover:border-[#4CAF50] hover:bg-green-50/50 hover:shadow-[0_0_30px_rgba(76,175,80,0.15)] ${isDragging ? "border-[#4CAF50] bg-green-50 shadow-[0_0_30px_rgba(76,175,80,0.2)]" : "border-green-300/60"}`}
           >
-            <input type="file" accept="image/*" id="upload-input" className="hidden" onChange={onFileChange} />
-
             {/* Hover Glow */}
             <div className="absolute inset-0 bg-[#4CAF50]/5 opacity-0 group-hover:opacity-100 transition-opacity" />
 
@@ -90,8 +166,8 @@ export function ScanMode({ onScanComplete, onAskAI }: Props) {
             </div>
 
             <div className="text-center pb-2">
-              <p className="font-bold text-zinc-800 text-lg mb-1">Drag & Drop Image</p>
-              <p className="text-zinc-400 text-xs font-medium">JPEG, PNG up to 10MB</p>
+              <p className="mb-1 text-lg font-bold text-zinc-800">Drop an image or browse</p>
+              <p className="text-xs font-medium text-zinc-400">JPEG, PNG, or WebP up to 10 MB</p>
             </div>
 
             <div className="flex items-center gap-2 text-xs font-bold text-zinc-400 uppercase tracking-wider w-full px-12" onClick={(e) => e.stopPropagation()}>
@@ -101,7 +177,7 @@ export function ScanMode({ onScanComplete, onAskAI }: Props) {
             </div>
 
             <label htmlFor="camera-input" onClick={(e) => e.stopPropagation()} className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-white border border-zinc-200 shadow-sm text-sm font-bold text-zinc-700 hover:border-green-200 hover:text-[#1B5E20] transition-colors cursor-pointer relative z-10">
-              <input type="file" accept="image/*" capture="environment" id="camera-input" className="hidden" onChange={onFileChange} />
+              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" id="camera-input" className="hidden" onChange={onFileChange} />
               <Camera className="w-4 h-4" />
               Capture Photo
             </label>
